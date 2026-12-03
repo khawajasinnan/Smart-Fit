@@ -50,6 +50,8 @@ export interface Product {
 
 export interface ProductPage extends Page<Product> {
   by_retailer: Record<string, number>;
+  /** Every store's display name (key -> name). */
+  retailer_names?: Record<string, string>;
 }
 
 export interface ScraperRetailer {
@@ -61,6 +63,8 @@ export interface ScraperRetailer {
   last_run_status: string | null;
   last_run_summary: Record<string, unknown> | null;
   running: boolean;
+  /** The store's display name ("MTJ (Tariq Jamil)"). */
+  name?: string;
 }
 
 export interface DayCount {

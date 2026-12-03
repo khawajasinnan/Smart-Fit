@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'package:smartfit/features/chatbot/mascot/stylist_character.dart';
+import 'package:smartfit/features/chatbot/mascot/zayn_mood.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
 import 'package:smartfit/features/scoring/data/look_score_models.dart';
 import 'dart:math' as math;
 import 'package:smartfit/features/tryon/screens/tryon_screen.dart';
 
 import 'package:flutter/material.dart';
+import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +20,6 @@ import 'package:smartfit/features/recommendation/data/models/product_recommendat
 import 'package:smartfit/features/wardrobe/data/models/saved_product.dart';
 import 'package:smartfit/features/wardrobe/data/models/wardrobe_category.dart';
 import 'package:smartfit/features/wardrobe/providers/wardrobe_provider.dart';
-import 'package:smartfit/shared_widgets/clothing_pattern_background.dart';
 import 'package:smartfit/shared_widgets/pressable.dart';
 import 'package:smartfit/shared_widgets/safe_network_image.dart';
 
@@ -104,7 +107,6 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
       backgroundColor: context.cs.surface,
       body: Stack(
         children: [
-          const Positioned.fill(child: ClothingPatternBackground()),
           SafeArea(
             bottom: false,
             child: CustomScrollView(
@@ -173,7 +175,7 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('My Wardrobe', style: context.tt.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
+                    Text('My Wardrobe', style: context.tt.displaySmall?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(
                       'Everything you saved, ready to wear',
@@ -198,7 +200,7 @@ class _Header extends StatelessWidget {
                 const SizedBox(width: 10),
                 _Stat(value: brands, label: 'Brands', icon: Icons.storefront_rounded),
                 const SizedBox(width: 10),
-                _Stat(value: worth, label: 'Worth', icon: Icons.payments_rounded, compact: true, prefix: 'Rs '),
+                _Stat(value: worth, label: 'Worth', icon: Icons.payments_rounded, compact: true, prefix: 'Rs. '),
               ],
             ),
           ],
@@ -233,7 +235,7 @@ class _Stat extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.sf.glassFill,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.sf.glassBorder),
+          border: Border.all(color: AppColors.ink, width: AppBorders.width),
         ),
         child: Row(
           children: [
@@ -258,7 +260,7 @@ class _Stat extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '$prefix${_format(v.round(), compact)}',
-                        style: context.tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        style: context.tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -417,7 +419,7 @@ class _Chip extends StatelessWidget {
                   ),
                   child: Text(
                     '$count',
-                    style: context.tt.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w800),
+                    style: context.tt.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -451,12 +453,12 @@ class _SectionTitle extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [context.sf.highlight, AppColors.accent600],
+                  colors: [context.sf.highlight, AppColors.rose],
                 ),
               ),
             ),
             const SizedBox(width: 10),
-            Text(label, style: context.tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(label, style: context.tt.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
             Text('$count', style: context.tt.titleSmall?.copyWith(color: context.sf.textMuted)),
           ],
@@ -664,7 +666,7 @@ class _CardShell extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.sf.surfaceElevated,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: context.sf.glassBorder),
+        border: Border.all(color: AppColors.ink, width: AppBorders.width),
         boxShadow: [
           BoxShadow(color: Color(0x0F000000), blurRadius: 22, offset: const Offset(0, 10)),
         ],
@@ -679,7 +681,7 @@ String _price(ProductRecommendation p) {
   final v = p.pricePkr;
   if (v == null) return '';
   final s = v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return 'PKR $s';
+  return 'Rs. $s';
 }
 
 class _CardFront extends StatelessWidget {
@@ -730,7 +732,7 @@ class _CardFront extends StatelessWidget {
                       ),
                       child: Text(
                         _price(p),
-                        style: const TextStyle(color: Color(0xFF1E1638), fontWeight: FontWeight.w800, fontSize: 11.5),
+                        style: const TextStyle(color: Color(0xFF1E1638), fontWeight: FontWeight.w700, fontSize: 11.5),
                       ),
                     ),
                   ),
@@ -740,7 +742,7 @@ class _CardFront extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), shape: BoxShape.circle),
-                    child: const Icon(Icons.favorite_rounded, size: 14, color: AppColors.hotPink),
+                    child: Icon(Icons.favorite_rounded, size: 14, color: AppColors.pink),
                   ),
                 ),
               ],
@@ -752,12 +754,12 @@ class _CardFront extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  p.brand.toUpperCase(),
+                  p.brand,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.tt.labelSmall?.copyWith(
                     color: context.sf.accentText,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -853,7 +855,7 @@ class _CardBack extends ConsumerWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [context.sf.highlight.withValues(alpha: context.isDark ? 0.07 : 0.10), AppColors.accent600.withValues(alpha: 0.08)],
+            colors: [context.sf.highlight.withValues(alpha: context.isDark ? 0.07 : 0.10), AppColors.rose.withValues(alpha: 0.08)],
           ),
         ),
         child: Padding(
@@ -876,7 +878,7 @@ class _CardBack extends ConsumerWidget {
                               WardrobeCategory.of(p).label,
                               style: context.tt.labelMedium?.copyWith(
                                 color: context.cs.primary,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -887,7 +889,7 @@ class _CardBack extends ConsumerWidget {
                         p.title,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                        style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -902,7 +904,7 @@ class _CardBack extends ConsumerWidget {
                           'Your size: ${p.recommendedSize}',
                           style: context.tt.labelMedium?.copyWith(
                             color: context.sf.accentText,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ] else if (sizes.isNotEmpty) ...[
@@ -966,10 +968,16 @@ class _EmptyWardrobe extends StatelessWidget {
   const _EmptyWardrobe();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Stylist>(  // Zeno or Aiza, as it changes
+        valueListenable: StylistChoice.current,
+        builder: (context, _, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final reduced = MediaQuery.of(context).disableAnimations;
+    // the stylist on screen (Zeno or Aiza), shrugging: nothing saved yet
     Widget zayn = Image.asset(
-      'assets/mascot/still/shrug.png',
+      poseFor(StylistChoice.current.value, ZaynMood.shrug).asset,
       width: 170,
       height: 170,
       excludeFromSemantics: true,
@@ -990,19 +998,19 @@ class _EmptyWardrobe extends StatelessWidget {
           Text(
             'Your wardrobe is empty',
             textAlign: TextAlign.center,
-            style: context.tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            style: context.tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
-            "Zayn says: \"Empty closet? Not on my watch.\" Save the looks you love from the AI Stylist and they'll live here.",
+            "Your stylist says: \"Empty closet? Not on my watch.\" Save the looks you love from the AI Stylist and they'll live here.",
             textAlign: TextAlign.center,
             style: context.tt.bodyMedium?.copyWith(color: context.sf.textMuted),
           ),
           const SizedBox(height: 22),
           FilledButton.icon(
             onPressed: () => context.go(RoutePaths.chat),
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text('Find looks with Zayn'),
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            label: Text('Find looks with ${StylistChoice.current.value.displayName}'),
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
           ),
         ],

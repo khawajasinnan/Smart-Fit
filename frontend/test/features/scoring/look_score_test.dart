@@ -36,8 +36,8 @@ Map<String, dynamic> scoreJson({int score = 82, bool agrees = true}) => {
   'comments': ['It matches your ethnic style.'],
   'hints': ['Go one size up — a garment that\'s tight pulls at the seams and spoils the drape.'],
   'validation': {'model': 'random_forest', 'predicted_score': 58, 'agrees': agrees, 'baseline': 61,
-                 'note': agrees ? 'A second AI model (Random Forest) independently agrees with this score.'
-                     : 'A second AI model rates it lower (58), mainly because of size & fit.'},
+                 'note': agrees ? 'Double-checked by a second AI model: it agrees with this score.'
+                     : 'Double-checked by a second AI model: size & fit is the part to improve.'},
   'model_features': [100.0, 70.0, 35.0, 70.0, 50.0, 1.0, 1.0, 1.0, 0.0, 0.0],
 };
 
@@ -152,7 +152,7 @@ void main() {
       expect(find.text('82'), findsOneWidget);
       expect(find.text('Size S is small for you'), findsOneWidget);
       expect(find.text('Size S is small for you.'), findsOneWidget);
-      expect(find.textContaining('independently agrees'), findsOneWidget);
+      expect(find.textContaining('it agrees'), findsOneWidget);
       expect(find.text('−14'), findsOneWidget);
       expect(find.text('—'), findsOneWidget); // occasion unknown
       await tester.scrollUntilVisible(find.textContaining('one size up'), 200,

@@ -145,11 +145,15 @@ Checks: `flutter analyze` (no issues) and `flutter test` (all pass).
 
 ```
 cd admin-panel
-npm install
-npm run dev
+npm.cmd install
+npm.cmd run dev
 ```
 
 Open the address it prints (http://localhost:5173). Only accounts listed as admins can log in.
+
+Type `npm.cmd`, not `npm`, in PowerShell: Windows blocks the `npm.ps1` script by default
+("running scripts is disabled on this system"), and `npm.cmd` is the same npm without that
+script. In the old Command Prompt (`cmd`) plain `npm` works.
 
 ## 7. End-to-end tests (optional)
 
@@ -159,7 +163,7 @@ See `e2e/README.md`. They create test shoppers on the hosted Supabase and delete
 
 | You see | Fix |
 |---|---|
-| `running scripts is disabled on this system` | Use `run_local.bat`, not the `.ps1` |
+| `running scripts is disabled on this system` | Backend: use `run_local.bat`, not the `.ps1`. npm: type `npm.cmd` instead of `npm` (or use the Command Prompt) |
 | App: "connection timeout" | Backend not running, or the Wi-Fi address changed: `set_api_ip.bat`, restart the app |
 | `The paging file is too small` | Out of memory: stop the backend while building the APK |
 | Android build fails in `camera_android_camerax` | Gradle is using a Java newer than 17: `flutter config --jdk-dir` to JDK 17 |

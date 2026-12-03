@@ -1,0 +1,8 @@
+# HTTPS in front of the SmartFit gateway. Caddy gets and renews the certificate by itself.
+{$SMARTFIT_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy gateway:8000
+}

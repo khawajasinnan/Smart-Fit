@@ -29,3 +29,10 @@ async def face_check(request: Request, user: AuthUser = Depends(require_user)) -
 async def suggest(request: Request, user: AuthUser = Depends(require_user)) -> Response:
     return await forward(request, settings.hairstyle_url, "/hairstyles", service="hairstyle", user=user,
                          timeout=settings.hairstyle_gpu_timeout_seconds + 30)  # AI previews on the GPU (§23.27)
+
+
+@router.get("/hairstyles/catalog", dependencies=[Depends(rate_limit("hairstyle_catalog"))], **_DOCS)
+async def catalog(request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    """The gallery of preset hairstyles (2 Dec 2026): ?gender=male|female."""
+    return await forward(request, settings.hairstyle_url, "/hairstyles/catalog", service="hairstyle", user=user,
+                         timeout=30.0)

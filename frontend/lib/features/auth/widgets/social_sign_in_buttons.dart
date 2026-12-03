@@ -145,7 +145,7 @@ class _FacebookMark extends StatelessWidget {
         decoration: const BoxDecoration(color: Color(0xFF1877F2), shape: BoxShape.circle),
         child: const Text(
           'f',
-          style: TextStyle(color: Colors.white, fontSize: 17, height: 1.15, fontWeight: FontWeight.w800),
+          style: TextStyle(color: Colors.white, fontSize: 17, height: 1.15, fontWeight: FontWeight.w700),
         ),
       );
 }

@@ -7,7 +7,7 @@ import 'tts/zayn_tts_io.dart' if (dart.library.js_interop) 'tts/zayn_tts_web.dar
 
 export 'tts/zayn_tts_engine.dart';
 
-/// Zayn's voice (spec §23.15, §23.16): the device's own text-to-speech with a
+/// Zeno's voice (spec §23.15, §23.16): the device's own text-to-speech with a
 /// young male English voice. Engines: flutter_tts on phones, the browser's
 /// speechSynthesis on the web (see tts/).
 class ZaynVoiceState {
@@ -20,7 +20,7 @@ class ZaynVoiceState {
       ZaynVoiceState(muted: muted ?? this.muted, speaking: speaking ?? this.speaking);
 }
 
-/// Speak text aloud as Zayn; mute is remembered on the device.
+/// Speak text aloud as Zeno; mute is remembered on the device.
 class ZaynVoice extends StateNotifier<ZaynVoiceState> {
   ZaynVoice({ZaynTtsEngine? engine, bool loadPrefs = true})
       : _engine = engine ?? createPlatformTts(),
@@ -47,7 +47,7 @@ class ZaynVoice extends StateNotifier<ZaynVoiceState> {
     } catch (_) {}
   }
 
-  /// Text as Zayn should say it: no emojis, markdown or links; short.
+  /// Text as Zeno should say it: no emojis, markdown or links; short.
   static String speakable(String text) {
     var t = text
         .replaceAll(RegExp(r'https?://\S+'), '')
@@ -100,7 +100,7 @@ class ZaynVoice extends StateNotifier<ZaynVoiceState> {
   }
 }
 
-/// Zayn's opening line when the chat opens (spec §23.15).
+/// Zeno's opening line when the chat opens (spec §23.15).
 String zaynGreeting(String fullName) {
   final first = zaynFirstName(fullName);
   return 'Hello${first.isEmpty ? '' : ' $first'}! What kind of clothes are you looking for today?';

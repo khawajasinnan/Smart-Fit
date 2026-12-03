@@ -74,35 +74,66 @@ def clean_body(body: dict[str, float | None]) -> dict[str, float]:
     return out
 
 
+# The picture can't show the size (24 Nov 2026, the user asked why a garment looks bigger or smaller):
+# the try-on draws the garment's design on the person's own body shape, the same for every size.
+BIG_PICTURE = ("The try-on draws its design on your body shape, so in real life it will hang looser than "
+               "the picture shows.")
+SMALL_PICTURE = ("The try-on draws it to your body shape, so it can look as if it fits; in real life it "
+                 "would be tight.")
+
+
+def _room(m: str, garment: float, body: float) -> str:
+    """'chest 102 cm around, yours 92 cm (10 cm of room)'."""
+    room = round(garment - body, 1)
+    extra = f"{room:g} cm of room" if room >= 0 else f"{-room:g} cm too small"
+    return f"{_label(m)} {garment:g} cm around, yours {body:g} cm ({extra})"
+
+
 def fit_from_chart(product: ScrapedProduct, body: dict[str, float]) -> SizeFit | None:
     """Product-specific chart vs the user's body measurements, or None when
-    the chart and the measurements have nothing in common."""
+    the chart and the measurements have nothing in common. The note gives the
+    numbers and, for a loose size, why it will look bigger on the user."""
     chart = product.size_chart or {}
     measures = [m for m in body if any(_capacity_and_rest(row, m)[0] is not None for row in chart.values())]
     if not measures:
         return None
     for size, row in chart.items():  # chart order = smallest -> largest
         fits = True
-        loose = []
+        loose, parts = [], []
         for m in measures:
             capacity, rest, stretch = _capacity_and_rest(row, m)
             if capacity is None or capacity < body[m] + (0.0 if stretch else MIN_EASE_CM[m]):
                 fits = False
                 break
-            if rest is not None and rest - body[m] > LOOSE_EASE_CM[m]:
-                loose.append(m)
+            if rest is not None:
+                parts.append(_room(m, rest, body[m]))
+                if rest - body[m] > LOOSE_EASE_CM[m]:
+                    loose.append(m)
         if not fits:
             continue
-        note = f"Size {size} from this product's size chart"
-        if loose:
-            note += f"; may fit loose at the {', '.join(_label(m) for m in loose)}"
         in_stock = size.strip().upper() in {s.strip().upper() for s in product.sizes}
         if not in_stock:
-            note = f"Your size here is {size}, which is out of stock"
-        return SizeFit(in_stock, size, "size_chart", note, "big" if loose else "fits")
+            return SizeFit(False, size, "size_chart", f"Your size here is {size}, which is out of stock",
+                           "big" if loose else "fits")
+        detail = "; ".join(parts)
+        if loose:
+            where = ", ".join(_label(m) for m in loose)
+            note = (f"Size {size} is the smallest that fits you, but it is loose at the {where} ({detail}): "
+                    f"the shoulder seams sit past your shoulders and it hangs wide. {BIG_PICTURE}")
+            return SizeFit(True, size, "size_chart", note, "big")
+        note = f"Size {size} from this product's size chart" + (f": {detail}" if detail else "")
+        return SizeFit(True, size, "size_chart", note, "fits")
+    largest, row = list(chart.items())[-1]
+    short = []
+    for m in measures:
+        capacity = _capacity_and_rest(row, m)[0]
+        ease = MIN_EASE_CM[m]
+        if capacity is not None and capacity < body[m] + ease:
+            why = f" (your {_label(m)} {body[m]:g} cm + {ease:g} cm to move)" if ease else ""
+            short.append(f"{_label(m)} {capacity:g} cm around, and you need at least {body[m] + ease:g} cm{why}")
+    detail = "; ".join(short) or ", ".join(_label(m) for m in measures)
     return SizeFit(False, None, "size_chart",
-                   f"Even the largest size is smaller than your {', '.join(_label(m) for m in measures)}",
-                   "small")
+                   f"Even the largest size ({largest}) is too small: {detail}", "small")
 
 
 def size_fit(product: ScrapedProduct, letter_size: str | None, body: dict[str, float]) -> SizeFit:
@@ -158,7 +189,7 @@ def own_garment_fit(category: str, flat_widths_cm: dict[str, float], body: dict[
     for m in needed:
         garment = round(flat_widths_cm[m] * 2, 1)
         room = garment - body[m]
-        parts.append(f"{_label(m)} {garment:g} cm on you {body[m]:g} cm")
+        parts.append(_room(m, garment, body[m]))
         if room < MIN_EASE_CM[m]:
             too_small.append((m, garment))
         elif room > LOOSE_EASE_CM[m]:
@@ -166,9 +197,12 @@ def own_garment_fit(category: str, flat_widths_cm: dict[str, float], body: dict[
     if too_small:
         what = ", ".join(f"{_label(m)} ({g:g} cm around, you need at least {body[m] + MIN_EASE_CM[m]:g} cm)"
                          for m, g in too_small)
-        return SizeFit(False, None, "measurements", f"Too small at the {what}", "small")
+        return SizeFit(False, None, "measurements",
+                       f"Too small at the {what}: it would pull tight and gape at the buttons. {SMALL_PICTURE}",
+                       "small")
     note = "; ".join(parts)
-    note = note[:1].upper() + note[1:]  # "Chest 110 cm on you 96 cm"
+    note = note[:1].upper() + note[1:]  # "Chest 110 cm around, yours 96 cm (14 cm of room)"
     if loose:
-        note += f". Loose at the {', '.join(_label(m) for m in loose)}"
+        note += (f". Loose at the {', '.join(_label(m) for m in loose)}: the shoulder seams drop past your "
+                 f"shoulders and it looks baggy. {BIG_PICTURE}")
     return SizeFit(True, None, "measurements", note, "big" if loose else "fits")

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// The speech engine behind Zayn's voice (spec §23.15–23.16): the phone's or
+/// The speech engine behind Zeno's voice (spec §23.15–23.16): the phone's or
 /// browser's own text-to-speech, so it works offline and costs nothing.
 abstract class ZaynTtsEngine {
   Future<void> configure();

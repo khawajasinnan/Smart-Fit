@@ -1,0 +1,2 @@
+product_name,brand,category,subcategory,gender,clothing_type,garment_slot,price,discounted_price,sizes,colors,fabric,occasion,image_url,product_url,availability,source
+EXAMPLE - delete this row,Lulusar,tops,crop top,women,western,upper,3490,2990,XS|S|M|L,black,cotton,casual,https://cdn.shopify.com/s/files/1/0000/0000/files/example.jpg,https://lulusar.com/products/example-crop-top,in stock,lulusar.com

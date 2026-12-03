@@ -1,0 +1,837 @@
+<!doctype html>
+<!--
+  SmartFit 3D garment studio (21 Nov 2026, the user's request: "3-D clothing references that
+  animate 360"). Every garment here is modelled in code (no downloaded models, so no licence
+  questions): parametric cloth surfaces with drape folds, fabric weave, embroidery drawn on a
+  canvas, and studio lighting.
+
+  NOT shipped in the app. tool/garments/render.mjs opens this page in headless Chromium and calls
+  window.sfRender(item, angleDeg) for every frame of a 360 degree turn; the frames become WebP
+  files in assets/garments/<item>/, which the app plays (SFTurntable).
+
+  Look at one by hand: open this file in Chrome with ?item=kurta&angle=30
+  three.js r149 (MIT) is the copy bundled for Zayn (assets/mascot/).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#2a1f28}</style>
+</head>
+<body>
+<script src="../../assets/mascot/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var T = THREE;
+  T.ColorManagement.legacyMode = false;
+
+  // ─── small maths ──────────────────────────────────────────────────────────
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function hash(n) { var s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }
+  function noise1(x) { var i = Math.floor(x), f = x - i; var u = f * f * (3 - 2 * f); return lerp(hash(i), hash(i + 1), u) * 2 - 1; }
+  function noise2(x, y) {
+    var i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    var ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    var h = function (a, b) { return hash(a * 57 + b * 113); };
+    return lerp(lerp(h(i, j), h(i + 1, j), ux), lerp(h(i, j + 1), h(i + 1, j + 1), ux), uy) * 2 - 1;
+  }
+  /** Piecewise-smooth profile: keys = [[v, value], ...] sorted by v (Catmull-Rom between keys). */
+  function profile(keys) {
+    return function (v) {
+      if (v <= keys[0][0]) return keys[0][1];
+      var n = keys.length;
+      if (v >= keys[n - 1][0]) return keys[n - 1][1];
+      var k = 0; while (keys[k + 1][0] < v) k++;
+      var p0 = keys[Math.max(k - 1, 0)][1], p1 = keys[k][1], p2 = keys[k + 1][1], p3 = keys[Math.min(k + 2, n - 1)][1];
+      var t = (v - keys[k][0]) / (keys[k + 1][0] - keys[k][0]);
+      var t2 = t * t, t3 = t2 * t;
+      return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    };
+  }
+
+  // ─── geometry: a grid surface, u around (closed), v along ─────────────────
+  /** fn(u, v) -> {p: Vector3, shade: 0..1}; u in [0,1] wraps. Seam normals are welded. */
+  function surface(fn, nu, nv, closed) {
+    var pos = [], uv = [], col = [], idx = [];
+    for (var j = 0; j <= nv; j++) {
+      for (var i = 0; i <= nu; i++) {
+        var r = fn(i / nu, j / nv);
+        pos.push(r.p.x, r.p.y, r.p.z);
+        uv.push(i / nu, 1 - j / nv);
+        var s = r.shade == null ? 1 : r.shade;
+        col.push(s, s, s);
+      }
+    }
+    for (j = 0; j < nv; j++) for (i = 0; i < nu; i++) {
+      var a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+      idx.push(a, b, c, b, d, c); // outward faces (u around, v downwards)
+    }
+    var g = new T.BufferGeometry();
+    g.setIndex(idx);
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    if (closed !== false) {
+      var nrm = g.attributes.normal;
+      for (j = 0; j <= nv; j++) {
+        var s0 = j * (nu + 1), s1 = s0 + nu;
+        var x = nrm.getX(s0) + nrm.getX(s1), y = nrm.getY(s0) + nrm.getY(s1), z = nrm.getZ(s0) + nrm.getZ(s1);
+        var l = Math.hypot(x, y, z) || 1;
+        nrm.setXYZ(s0, x / l, y / l, z / l); nrm.setXYZ(s1, x / l, y / l, z / l);
+      }
+    }
+    return g;
+  }
+
+  /** A cloth tube along a curve: radius(v, theta) and folds; theta 0 faces the curve's normal. */
+  function sweep(curve, radius, nu, nv, opts) {
+    opts = opts || {};
+    var frames = curve.computeFrenetFrames(nv, false);
+    return surface(function (u, v) {
+      var j = Math.round(v * nv);
+      var P = curve.getPointAt(v), N = frames.normals[j], B = frames.binormals[j];
+      var th = u * Math.PI * 2;
+      var r = radius(v, th);
+      var p = P.clone().addScaledVector(N, Math.cos(th) * r.r).addScaledVector(B, Math.sin(th) * r.r);
+      return { p: p, shade: r.shade };
+    }, nu, nv);
+  }
+
+  /** Vertical drape folds around a tube: returns {d: radial offset (m), shade}. */
+  function drape(th, v, amp, count, seed, start) {
+    var a = amp * smooth(start == null ? 0.25 : start, 1, v) * (0.55 + 0.45 * noise2(th * 1.3 + seed, v * 2.2 + seed));
+    var w = Math.sin(th * count + seed + 1.7 * noise1(th * 2.1 + seed)) * 0.65
+          + Math.sin(th * count * 1.9 + seed * 2.3) * 0.25
+          + noise2(th * 3 + seed, v * 6) * 0.35;
+    var d = a * w;
+    return { d: d, shade: 1 - clamp(-w, 0, 1) * 0.14 * (a > 0 ? 1 : 0) };
+  }
+
+  // ─── textures drawn on canvases ───────────────────────────────────────────
+  function canvas(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function texture(c, repeatU, repeatV, srgb) {
+    var t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(repeatU || 1, repeatV || 1);
+    t.anisotropy = 8;
+    if (srgb) t.encoding = T.sRGBEncoding;
+    return t;
+  }
+  /** Plain-weave bump: fine crossing threads. */
+  function weaveBump(scale) {
+    var c = canvas(256, 256), x = c.getContext("2d");
+    x.fillStyle = "#808080"; x.fillRect(0, 0, 256, 256);
+    var step = 4;
+    for (var i = 0; i < 256; i += step) {
+      for (var j = 0; j < 256; j += step) {
+        var over = ((i + j) / step) % 2 === 0;
+        var g = x.createLinearGradient(i, j, over ? i + step : i, over ? j : j + step);
+        var v = 110 + Math.floor(Math.random() * 40);
+        g.addColorStop(0, "rgb(" + v + "," + v + "," + v + ")");
+        g.addColorStop(0.5, "rgb(" + (v + 70) + "," + (v + 70) + "," + (v + 70) + ")");
+        g.addColorStop(1, "rgb(" + v + "," + v + "," + v + ")");
+        x.fillStyle = g; x.fillRect(i, j, step, step);
+      }
+    }
+    return texture(c, scale, scale);
+  }
+  /** Denim twill: diagonal ribs. */
+  function twillBump(scale) {
+    var c = canvas(256, 256), x = c.getContext("2d");
+    x.fillStyle = "#777"; x.fillRect(0, 0, 256, 256);
+    x.lineWidth = 3;
+    for (var k = -256; k < 512; k += 6) {
+      x.strokeStyle = "rgba(220,220,220,0.8)";
+      x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 256, 256); x.stroke();
+    }
+    for (var n = 0; n < 1400; n++) {
+      x.fillStyle = "rgba(0,0,0," + (Math.random() * 0.25) + ")";
+      x.fillRect(Math.random() * 256, Math.random() * 256, 2, 1);
+    }
+    return texture(c, scale, scale);
+  }
+  /** Mottled colour for denim / linen so big areas aren't flat. */
+  function mottle(hex, amount, w, h, streaks) {
+    var c = canvas(w || 512, h || 512), x = c.getContext("2d");
+    x.fillStyle = hex; x.fillRect(0, 0, c.width, c.height);
+    for (var n = 0; n < 5000; n++) {
+      var a = Math.random() * amount;
+      x.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255," + a + ")" : "rgba(0,0,0," + a + ")";
+      if (streaks) x.fillRect(Math.random() * c.width, Math.random() * c.height, 1, 6 + Math.random() * 18);
+      else x.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+    }
+    return c;
+  }
+
+  // embroidery motifs drawn in "thread"
+  function paisley(x, cx, cy, s, rot, thread) {
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(s, s);
+    x.strokeStyle = thread; x.fillStyle = thread; x.lineWidth = 1.6;
+    x.beginPath();
+    x.moveTo(0, -10); x.bezierCurveTo(9, -10, 10, 4, 0, 10); x.bezierCurveTo(-8, 6, -6, -4, 0, -2);
+    x.bezierCurveTo(4, -1, 4, -7, 0, -10); x.stroke();
+    x.beginPath(); x.arc(1, 3, 2.2, 0, Math.PI * 2); x.fill();
+    x.restore();
+  }
+  function flower(x, cx, cy, r, thread, petals) {
+    x.save(); x.translate(cx, cy); x.fillStyle = thread;
+    for (var k = 0; k < (petals || 6); k++) {
+      x.rotate(Math.PI * 2 / (petals || 6));
+      x.beginPath(); x.ellipse(0, -r * 0.62, r * 0.28, r * 0.48, 0, 0, Math.PI * 2); x.fill();
+    }
+    x.beginPath(); x.arc(0, 0, r * 0.22, 0, Math.PI * 2); x.fill();
+    x.restore();
+  }
+  function vine(x, x0, y0, x1, y1, thread, n, s) {
+    x.strokeStyle = thread; x.lineWidth = 1.4 * s;
+    x.beginPath(); x.moveTo(x0, y0);
+    for (var k = 1; k <= 40; k++) {
+      var t = k / 40, px = lerp(x0, x1, t), py = lerp(y0, y1, t);
+      var off = Math.sin(t * Math.PI * n) * 6 * s;
+      x.lineTo(px + (y1 - y0 ? off : 0), py + (x1 - x0 ? off : 0));
+    }
+    x.stroke();
+    for (k = 0; k < n; k++) {
+      var tt = (k + 0.5) / n;
+      flower(x, lerp(x0, x1, tt) + (y1 - y0 ? Math.sin(tt * Math.PI * n) * 6 * s : 0),
+        lerp(y0, y1, tt) + (x1 - x0 ? Math.sin(tt * Math.PI * n) * 6 * s : 0), 5 * s, thread, 5);
+    }
+  }
+
+  // ─── materials ────────────────────────────────────────────────────────────
+  var BUMP = null, TWILL = null, BIG_BUMP = null;
+  /** The weave tiled across a 2048x1024 sheet (for mapped cloth, whose bump can't repeat on its own). */
+  function bigWeave() {
+    var tile = weaveBump(1).image, c = canvas(2048, 1024), x = c.getContext("2d");
+    for (var i = 0; i < 2048; i += 96) for (var j = 0; j < 1024; j += 96) x.drawImage(tile, i, j, 96, 96);
+    return texture(c, 1, 1);
+  }
+  function fabric(hex, o) {
+    o = o || {};
+    BUMP = BUMP || weaveBump(28);
+    var m = new T.MeshPhysicalMaterial({
+      color: new T.Color(hex),
+      roughness: o.roughness == null ? 0.88 : o.roughness,
+      metalness: 0,
+      sheen: o.sheen == null ? 0.8 : o.sheen,
+      sheenRoughness: 0.55,
+      sheenColor: new T.Color(o.sheenColor || "#ffffff").multiplyScalar(0.55),
+      bumpMap: o.bump || (o.map ? (BIG_BUMP = BIG_BUMP || bigWeave()) : BUMP),
+      bumpScale: o.bumpScale == null ? 0.0025 : o.bumpScale,
+      vertexColors: true,
+      side: o.side || T.FrontSide,
+      transparent: !!o.opacity, opacity: o.opacity || 1,
+    });
+    if (o.map) { m.map = o.map; m.color.set("#ffffff"); }
+    if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaTest = 0.5; }
+    return m;
+  }
+  /** The same cloth seen from inside: darker, no sheen (necklines, cuffs). */
+  function inner(hex) {
+    return new T.MeshStandardMaterial({ color: new T.Color(hex).multiplyScalar(0.72), roughness: 1, side: T.BackSide, vertexColors: true });
+  }
+  function both(group, geo, outer, innerHex) {
+    var a = new T.Mesh(geo, outer); group.add(a);
+    if (innerHex) group.add(new T.Mesh(geo, inner(innerHex)));
+    return a;
+  }
+
+  // ─── garment parts ────────────────────────────────────────────────────────
+  /**
+   * A torso tube. spec: y(v), w(v) half-width, d(v) half-depth, folds {amp, count, start, seed},
+   * neck {front: how much lower the neckline is at the front}. u=0.25 is the front centre (+z).
+   */
+  /** One point of a torso surface (also used for plackets, pockets and buttons on it). */
+  function torsoPoint(spec, u, v, lift) {
+    var th = u * Math.PI * 2;
+    var c = Math.cos(th), s = Math.sin(th);
+    // round at the neck and shoulders, squarer (flat front/back panels) lower down
+    var n = lerp(2.0, spec.squareness || 2.5, smooth(0.04, 0.2, v));
+    var ex = 2 / n;
+    var x = Math.sign(c) * Math.pow(Math.abs(c), ex), z = Math.sign(s) * Math.pow(Math.abs(s), ex);
+    var w = spec.w(v), d = spec.d(v), y = spec.y(v);
+    // the neckline dips at the front (round, or V when neckV)
+    if (spec.neckDrop) {
+      var front = Math.max(0, s);
+      y -= spec.neckDrop * Math.pow(front, spec.neckV ? 1.2 : 4) * (1 - smooth(0, 0.05, v));
+    }
+    var f = spec.folds ? drape(th, v, spec.folds.amp, spec.folds.count, spec.folds.seed || 0, spec.folds.start) : { d: 0, shade: 1 };
+    var side = 0.5 + 0.5 * Math.abs(c); // the flat front/back fold less than the sides
+    var hem = spec.hemWave ? spec.hemWave * smooth(0.9, 1, v) * Math.sin(th * (spec.folds ? spec.folds.count : 7) + 0.6) : 0;
+    if (spec.hemCurve) hem += spec.hemCurve * Math.pow(Math.abs(c), 2) * smooth(0.86, 1, v);
+    var k = 1 + (f.d * side + (lift || 0)) / Math.max(w, d);
+    // soft occlusion: under the collar, at the armpits (sides just below the shoulders)
+    var occ = 1 - 0.18 * (1 - smooth(0, 0.05, v)) - 0.22 * Math.abs(c) * Math.exp(-Math.pow((v - 0.16) / 0.06, 2));
+    return { p: new T.Vector3(x * w * k, y + hem, z * d * k), shade: lerp(1, f.shade, side) * occ * (spec.shade ? spec.shade(v, th) : 1) };
+  }
+  function torsoGeo(spec) {
+    return surface(function (u, v) { return torsoPoint(spec, u, v); }, spec.nu || 112, spec.nv || 100);
+  }
+  /** A patch lying on a torso (placket, pocket, lapel): u0..u1 around, v0..v1 down, lifted off it. */
+  function patchGeo(spec, u0, u1, v0, v1, lift) {
+    var g = surface(function (u, v) { return torsoPoint(spec, lerp(u0, u1, u), lerp(v0, v1, v), lift); }, 16, 30, false);
+    var uv = g.attributes.uv;
+    for (var j = 0; j <= 30; j++) for (var i = 0; i <= 16; i++) uv.setXY(j * 17 + i, lerp(u0, u1, i / 16), 1 - lerp(v0, v1, j / 30));
+    return g;
+  }
+  /** A button sitting on a torso at (u, v). */
+  function buttonOn(group, spec, u, v, color) {
+    var p = torsoPoint(spec, u, v, 0.006).p;
+    var b = button(color); b.position.copy(p);
+    b.lookAt(p.clone().add(new T.Vector3(Math.cos(u * Math.PI * 2), 0, Math.sin(u * Math.PI * 2))));
+    group.add(b);
+  }
+
+  /** A sleeve from the shoulder along a gentle curve; r0 at the top, r1 at the cuff. */
+  function sleeveGeo(side, sh, len, r0, r1, spread, o) {
+    o = o || {};
+    var dir = side;
+    var p0 = new T.Vector3(dir * sh.x, sh.y, 0);
+    var a = spread * Math.PI / 180;
+    var p3 = p0.clone().add(new T.Vector3(dir * Math.sin(a) * len, -Math.cos(a) * len, (o.forward || 0.03)));
+    var p1 = p0.clone().lerp(p3, 0.33).add(new T.Vector3(dir * 0.025, 0.01, 0));
+    var p2 = p0.clone().lerp(p3, 0.7).add(new T.Vector3(dir * 0.01, 0, 0.02));
+    var curve = new T.CubicBezierCurve3(p0.add(new T.Vector3(-dir * 0.035, 0.0, 0)), p1, p2, p3);
+    return sweep(curve, function (v, th) {
+      var cap = clamp(v / 0.09, 0, 1);
+      var r = lerp(r0, r1, smooth(0, 1, v)) * (o.flare ? (1 + o.flare * smooth(0.7, 1, v)) : 1) * Math.sqrt(1 - (1 - cap) * (1 - cap));
+      var f = drape(th, v, o.foldAmp == null ? 0.007 : o.foldAmp, o.foldCount || 6, side * 3.1, 0.2);
+      var elbow = o.noElbow ? 0 : Math.exp(-Math.pow((v - 0.55) / 0.08, 2)) * 0.0028 * Math.sin(th * 3 + v * 40);
+      return { r: r + f.d + elbow, shade: f.shade };
+    }, 48, 50);
+  }
+
+  /** A band (collar, cuff, waistband): a short open/closed ring around an ellipse. */
+  function bandGeo(cy, h, w, d, gapFront, lean) {
+    return surface(function (u, v) {
+      var span = 1 - (gapFront || 0);
+      var th = Math.PI / 2 + (gapFront || 0) * Math.PI + u * span * Math.PI * 2;
+      return { p: new T.Vector3(Math.cos(th) * w * (1 + (lean || 0) * (1 - v)), cy + h - v * h, Math.sin(th) * d * (1 + (lean || 0) * (1 - v))), shade: 1 };
+    }, 64, 6, !gapFront);
+  }
+
+  function button(color) {
+    var g = new T.CylinderGeometry(0.0085, 0.0085, 0.004, 20);
+    g.rotateX(Math.PI / 2);
+    return new T.Mesh(g, new T.MeshPhysicalMaterial({ color: color, roughness: 0.3, metalness: 0.1, clearcoat: 0.6 }));
+  }
+
+  /** The front-centre surface depth of a torso spec at row v (for plackets / buttons). */
+  function frontZ(spec, v) { return spec.d(v); }
+
+  // ─── embroidery sheets (UV: u around, v down; front centre at u = 0.25) ───
+  function kurtaMap(base, thread, o) {
+    o = o || {};
+    var W = 2048, H = 1024;
+    var c = mottle(base, 0.025, W, H), x = c.getContext("2d");
+    var fx = W * 0.25;
+    if (o.collarWork !== false) {
+      // neckline: a small yoke of vines and paisleys around the placket
+      vine(x, fx - 40, 6, fx - 40, H * 0.31, thread, 7, 2.2);
+      vine(x, fx + 40, 6, fx + 40, H * 0.31, thread, 7, 2.2);
+      for (var k = 0; k < 6; k++) {
+        paisley(x, fx - 84, 34 + k * 50, 2.2, 0.45, thread);
+        paisley(x, fx + 84, 34 + k * 50, 2.2, -0.45 + Math.PI, thread);
+      }
+      // the collar line: a band of small flowers all around the neck
+      for (var cu = 0; cu < W; cu += 34) flower(x, cu + 17, 14, 7, thread, 6);
+    }
+    if (o.hemWork) {
+      x.fillStyle = thread;
+      for (var u = 0; u < W; u += 46) { flower(x, u + 23, H - 40, 9, thread, 6); }
+      x.fillRect(0, H - 14, W, 4); x.fillRect(0, H - 70, W, 3);
+    }
+    if (o.allover) {
+      for (var n = 0; n < 260; n++) {
+        var px = Math.random() * W, py = 120 + Math.random() * (H - 200);
+        flower(x, px, py, 4 + Math.random() * 3, o.allover, 5);
+      }
+    }
+    return texture(c, 1, 1, true);
+  }
+
+  // ─── garments ─────────────────────────────────────────────────────────────
+  var BUILDERS = {};
+
+  /**
+   * The upper body every top shares: a rounded shoulder from the neck (horizontal there) down to
+   * the arm (vertical), then the body to `len` below the neck. lowW / lowD: [v, half-size] keys.
+   */
+  function upperSpec(o) {
+    var vs = o.vs || 0.13, wn = o.neckW || 0.08, dn = o.neckD || 0.07, wsh = o.shoulderW || 0.195;
+    var lowW = profile(o.lowW), lowD = profile(o.lowD);
+    function phi(v) { return Math.min(v / vs, 1) * Math.PI / 2; }
+    var drop = o.slope == null ? 0.055 : o.slope, round = 0.05;
+    return {
+      y: function (v) {
+        if (v < vs) { var p = phi(v); return -drop * (p / (Math.PI / 2)) - round * (1 - Math.cos(p)); }
+        return lerp(-drop - round, -o.len, (v - vs) / (1 - vs));
+      },
+      w: function (v) { if (v < vs) return wn + (wsh - wn) * Math.pow(Math.sin(phi(v)), 0.85); return lowW(v); },
+      d: function (v) { if (v < vs) return dn + (lowD(vs) - dn) * Math.sin(phi(v)); return lowD(v); },
+      folds: o.folds, hemWave: o.hemWave, hemCurve: o.hemCurve, neckDrop: o.neckDrop, neckV: o.neckV, squareness: o.squareness,
+      shoulder: { x: wsh, vs: vs },
+    };
+  }
+
+  /** A straight men's kurta body, shoulders to `len` below the neck; `wide` scales the width. */
+  function kurtaSpec(len, wide) {
+    wide = wide || 1;
+    return upperSpec({
+      len: len, shoulderW: 0.195 * wide,
+      lowW: [[0.13, 0.195 * wide], [0.3, 0.205 * wide], [0.55, 0.2 * wide], [0.85, 0.222 * wide], [1, 0.242 * wide]],
+      lowD: [[0.13, 0.12], [0.3, 0.13], [0.6, 0.127], [1, 0.14]],
+      folds: { amp: 0.012, count: 7, seed: 0.7, start: 0.3 },
+      hemWave: 0.01, neckDrop: 0.014,
+    });
+  }
+
+  /** A shalwar below a kurta: two very full legs, pleated, gathered into ankle cuffs. */
+  function shalwar(g, color, topY) {
+    [-1, 1].forEach(function (s) {
+      var curve = new T.CatmullRomCurve3([
+        new T.Vector3(s * 0.085, topY, 0), new T.Vector3(s * 0.105, -1.12, 0.008),
+        new T.Vector3(s * 0.112, -1.38, 0.004), new T.Vector3(s * 0.11, -1.5, 0)]);
+      var leg = sweep(curve, function (v, th) {
+        var r = lerp(0.118, 0.06, smooth(0.35, 0.95, v)) + 0.022 * Math.exp(-Math.pow((v - 0.45) / 0.25, 2));
+        var f = drape(th, v, 0.016, 10, s * 5.3, 0.0);
+        var gather = smooth(0.85, 0.97, v) * 0.006 * Math.sin(th * 24);
+        return { r: r + f.d * (1 - smooth(0.9, 1, v)) + gather, shade: f.shade * (1 - 0.25 * (1 - smooth(0.15, 0.35, v))) };
+      }, 72, 64);
+      both(g, leg, fabric(color, { sheenColor: "#ffffff" }), color);
+      var cuff = new T.Mesh(bandGeo(-1.508, 0.032, 0.062, 0.062, 0, 0), fabric(color));
+      cuff.position.x = s * 0.11; g.add(cuff);
+    });
+  }
+
+  /** Men's kurta (knee length, band collar, button placket) with a white shalwar. */
+  BUILDERS.kurta = function (o) {
+    o = o || {};
+    var g = new T.Group();
+    var base = o.color || "#F3EEE4", thread = o.thread || "#B99A62";
+    var spec = kurtaSpec(o.length || 1.0, o.width || 1);
+    var cloth = fabric(base, { map: kurtaMap(base, thread), sheenColor: "#fff4e0" });
+    both(g, torsoGeo(spec), cloth, base);
+    [-1, 1].forEach(function (s) {
+      both(g, sleeveGeo(s, { x: spec.shoulder.x + 0.004, y: -0.15 }, 0.56, 0.066, 0.05, 11, { foldAmp: 0.005 }), fabric(base, { map: sleeveMap(base, thread), sheenColor: "#fff4e0" }), base);
+    });
+    both(g, bandGeo(-0.006, 0.032, 0.079, 0.07, 0.028, -0.05), fabric(base, { map: kurtaMap(base, thread, { collarWork: false, hemWork: true }), sheenColor: "#fff4e0" }), base);
+    // the button placket: a strip lying on the front, with four buttons
+    g.add(new T.Mesh(patchGeo(spec, 0.25 - 0.014, 0.25 + 0.014, 0.004, 0.27, 0.003), fabric(base, { map: kurtaMap(base, thread) })));
+    for (var b = 0; b < 4; b++) buttonOn(g, spec, 0.25, 0.04 + b * 0.065, o.button || "#C8A86A");
+    if (o.shalwar !== false) shalwar(g, o.shalwar || "#F4F1EA", -0.86);
+    return { group: g, top: 0.05, bottom: o.shalwar === false ? -1.05 : -1.54 };
+  };
+
+  /** Sleeve sheet: plain cloth with an embroidered band at the cuff (v=1 is the cuff). */
+  function sleeveMap(base, thread, o) {
+    o = o || {};
+    var c = mottle(base, 0.025, 1024, 1024), x = c.getContext("2d");
+    if (o.stripes) stripes(x, 1024, 1024, o.stripes);
+    if (o.buti) butis(x, 1024, 900, o.buti, 70);
+    if (thread) {
+      for (var u = 0; u < 1024; u += 44) flower(x, u + 22, 1024 - 44, 11, thread, 6);
+      x.fillStyle = thread; x.fillRect(0, 1024 - 14, 1024, 5); x.fillRect(0, 1024 - 80, 1024, 4);
+    }
+    return texture(c, 1, 1, true);
+  }
+  function stripes(x, w, h, col) {
+    x.fillStyle = col;
+    for (var i = 0; i < w; i += 14) x.fillRect(i, 0, 2, h);
+  }
+  /** Small scattered motifs ("butis") all over a sheet. */
+  function butis(x, w, h, col, n) {
+    for (var k = 0; k < n; k++) {
+      var px = (k * 97.3) % w, py = 40 + ((k * 61.7) % (h - 80));
+      flower(x, px, py, 7, col, 5);
+    }
+  }
+
+  /** A flat strip of cloth along a path (dupatta, measuring tape); width across, waves along. */
+  function ribbonGeo(points, width, o) {
+    o = o || {};
+    var curve = new T.CatmullRomCurve3(points, false, "centripetal");
+    var up = new T.Vector3(0, 1, 0);
+    return surface(function (u, v) {
+      var P = curve.getPointAt(v), Tg = curve.getTangentAt(v);
+      var radial = new T.Vector3(P.x, 0, P.z);
+      if (radial.lengthSq() < 1e-6) radial.set(0, 0, 1);
+      radial.normalize();
+      var out = radial.clone().lerp(up, smooth(-0.1, 0.0, P.y)).normalize();
+      var side = new T.Vector3().crossVectors(Tg, out).normalize();
+      var wave = Math.sin(v * 46 + u * 2.4);
+      var flutter = (o.flutter || 0) * wave + (o.curl || 0) * (u - 0.5) * (u - 0.5);
+      var wv = typeof width === "function" ? width(v) : width;
+      var p = P.clone().addScaledVector(side, (u - 0.5) * wv).addScaledVector(out, flutter);
+      return { p: p, shade: 1 - (o.flutter ? 0.12 * Math.abs(wave) : 0) };
+    }, o.nu || 10, o.nv || 160, false);
+  }
+
+  // ─── men: kurta + waistcoat ───────────────────────────────────────────────
+  function jamawar(base, motif) {
+    var W = 2048, H = 1024, c = mottle(base, 0.03, W, H), x = c.getContext("2d");
+    for (var j = 0; j < 14; j++) for (var i = 0; i < 30; i++) {
+      paisley(x, i * 70 + (j % 2) * 35, 40 + j * 72, 1.9, (i + j) % 2 ? 0.5 : -0.5, motif);
+    }
+    x.fillStyle = "rgba(0,0,0,0.55)"; x.fillRect(W * 0.25 - 1.5, 0, 3, H); // the front opening
+    return texture(c, 1, 1, true);
+  }
+  BUILDERS.kurta_waistcoat = function (o) {
+    o = o || {};
+    var r = BUILDERS.kurta({ shalwar: o.shalwar, color: o.kurta || "#F1ECE2", thread: o.thread || "#C2A36C" });
+    var g = r.group, col = o.color || "#3B2A35";
+    var ws = upperSpec({
+      len: 0.66, shoulderW: 0.168, neckW: 0.09, neckD: 0.08, slope: 0.05,
+      lowW: [[0.13, 0.168], [0.22, 0.216], [0.45, 0.224], [0.8, 0.228], [1, 0.234]],
+      lowD: [[0.13, 0.136], [0.3, 0.146], [0.6, 0.144], [1, 0.152]],
+      folds: { amp: 0.004, count: 5, seed: 2.1, start: 0.6 }, neckDrop: 0.15, neckV: true, squareness: 2.4,
+    });
+    var wmap = jamawar(col, "rgba(255,225,200,0.12)");
+    both(g, torsoGeo(ws), fabric(col, { map: wmap, sheen: 1, sheenColor: "#ffd9e6", roughness: 0.7 }), col);
+    for (var b = 0; b < 5; b++) buttonOn(g, ws, 0.25, 0.4 + b * 0.11, o.button || "#C9A96A");
+    [-1, 1].forEach(function (s) { // pocket welts
+      g.add(new T.Mesh(patchGeo(ws, 0.25 + s * 0.085 - 0.03, 0.25 + s * 0.085 + 0.03, 0.74, 0.755, 0.004), fabric(col, { map: wmap })));
+    });
+    return { group: g, top: r.top, bottom: r.bottom };
+  };
+
+  // ─── women: kameez, dupatta, straight trousers ────────────────────────────
+  function kameezMap(base, thread, buti) {
+    var W = 2048, H = 1024, c = mottle(base, 0.03, W, H), x = c.getContext("2d");
+    butis(x, W, H - 140, buti, 260);
+    var fx = W * 0.25; // the gala: a U of embroidery around the front neckline
+    x.save(); x.strokeStyle = thread; x.lineWidth = 5;
+    for (var k = 0; k < 3; k++) { x.beginPath(); x.ellipse(fx, 0, 120 + k * 22, 120 + k * 26, 0, 0, Math.PI); x.stroke(); }
+    for (var a = 0; a < 20; a++) {
+      var ang = (a + 0.5) / 20 * Math.PI;
+      flower(x, fx + Math.cos(ang) * 175, Math.sin(ang) * 190, 10, thread, 6);
+    }
+    x.restore();
+    x.fillStyle = thread; x.fillRect(0, H - 18, W, 6); x.fillRect(0, H - 96, W, 4); // hem border
+    for (var u = 0; u < W; u += 52) flower(x, u + 26, H - 56, 15, thread, 8);
+    return texture(c, 1, 1, true);
+  }
+  function dupattaMap(base, thread) {
+    var c = mottle(base, 0.02, 256, 2048), x = c.getContext("2d");
+    x.fillStyle = thread;
+    x.fillRect(0, 0, 18, 2048); x.fillRect(256 - 18, 0, 18, 2048);
+    for (var v = 0; v < 2048; v += 40) { flower(x, 40, v + 20, 8, thread, 5); flower(x, 216, v + 20, 8, thread, 5); }
+    for (var k = 0; k < 120; k++) { x.beginPath(); x.arc(60 + hash(k) * 136, hash(k + 0.5) * 2048, 2.2, 0, Math.PI * 2); x.fill(); }
+    return texture(c, 1, 1, true);
+  }
+  BUILDERS.kameez = function (o) {
+    o = o || {};
+    var g = new T.Group();
+    var base = o.color || "#1E6B66", thread = o.thread || "#D8B46C", buti = o.buti || "rgba(216,180,108,0.55)";
+    var spec = upperSpec({
+      len: 1.12, shoulderW: 0.168, neckW: 0.074, neckD: 0.066, slope: 0.05,
+      lowW: [[0.13, 0.168], [0.19, 0.176], [0.31, 0.152], [0.45, 0.17], [0.7, 0.215], [1, 0.272]],
+      lowD: [[0.13, 0.112], [0.2, 0.128], [0.31, 0.104], [0.5, 0.116], [1, 0.152]],
+      folds: { amp: 0.016, count: 9, seed: 1.3, start: 0.42 }, hemWave: 0.014, neckDrop: 0.05,
+    });
+    both(g, torsoGeo(spec), fabric(base, { map: kameezMap(base, thread, buti), sheen: 1, sheenColor: "#bff0e6", roughness: 0.75 }), base);
+    [-1, 1].forEach(function (s) {
+      both(g, sleeveGeo(s, { x: spec.shoulder.x + 0.004, y: -0.145 }, 0.4, 0.058, 0.047, 10, { foldAmp: 0.004 }),
+        fabric(base, { map: sleeveMap(base, thread, { buti: buti }), sheen: 1, sheenColor: "#bff0e6", roughness: 0.75 }), base);
+    });
+    var tr = o.trousers || "#EADFC8"; // straight trousers below
+    [-1, 1].forEach(function (s) {
+      var curve = new T.CatmullRomCurve3([new T.Vector3(s * 0.075, -0.95, 0), new T.Vector3(s * 0.078, -1.25, 0.004), new T.Vector3(s * 0.08, -1.52, 0)]);
+      both(g, sweep(curve, function (v, th) { var f = drape(th, v, 0.004, 5, s * 2.2, 0.5); return { r: lerp(0.072, 0.056, v) + f.d, shade: f.shade }; }, 48, 40), fabric(tr), tr);
+    });
+    var dp = o.dupatta || "#F1D9B5"; // dupatta: around the neck, both ends down the front
+    var pts = [
+      new T.Vector3(-0.115, -1.0, 0.2), new T.Vector3(-0.13, -0.6, 0.19), new T.Vector3(-0.125, -0.25, 0.16),
+      new T.Vector3(-0.112, -0.07, 0.105), new T.Vector3(-0.105, -0.01, 0.03), new T.Vector3(-0.07, -0.012, -0.07),
+      new T.Vector3(0.0, -0.03, -0.1), new T.Vector3(0.07, -0.012, -0.07), new T.Vector3(0.105, -0.01, 0.03), new T.Vector3(0.112, -0.07, 0.105),
+      new T.Vector3(0.125, -0.25, 0.16), new T.Vector3(0.13, -0.6, 0.19), new T.Vector3(0.115, -1.0, 0.2)];
+    var dm = fabric(dp, { map: dupattaMap(dp, thread), side: T.DoubleSide, opacity: 0.93, sheen: 1, sheenColor: "#ffffff", roughness: 0.6 });
+    g.add(new T.Mesh(ribbonGeo(pts, function (v) { var m = Math.abs(v - 0.5) * 2; return lerp(0.07, 0.15, smooth(0.25, 0.75, m)); }, { flutter: 0.006, curl: 0.05 }), dm));
+    return { group: g, top: 0.06, bottom: -1.56 };
+  };
+
+  // ─── western: shirt, jeans, tee ───────────────────────────────────────────
+  function shirtCollar() {
+    return surface(function (u, v) {
+      var gap = 0.05, th = Math.PI / 2 + gap * Math.PI + u * (1 - gap) * Math.PI * 2;
+      var c = Math.cos(th), s = Math.sin(th), front = Math.pow(Math.max(0, s), 3);
+      var rw = 0.088 + v * (0.03 + front * 0.045), rd = 0.079 + v * (0.022 + front * 0.03);
+      var y = 0.04 - v * (0.045 + front * 0.075);
+      return { p: new T.Vector3(c * rw, y, s * rd), shade: 1 - 0.12 * v };
+    }, 96, 10, false);
+  }
+  function shirtMap(base, stripe) {
+    var c = mottle(base, 0.02, 2048, 1024), x = c.getContext("2d");
+    if (stripe) stripes(x, 2048, 1024, stripe);
+    x.fillStyle = "rgba(0,0,0,0.18)"; x.fillRect(2048 * 0.25 - 26, 0, 2, 1024); x.fillRect(2048 * 0.25 + 24, 0, 2, 1024);
+    return texture(c, 1, 1, true);
+  }
+  BUILDERS.shirt = function (o) {
+    o = o || {};
+    var g = new T.Group(), base = o.color || "#AFC9E6", stripe = o.stripe === undefined ? "rgba(255,255,255,0.35)" : o.stripe;
+    var spec = upperSpec({
+      len: 0.8, shoulderW: 0.19,
+      lowW: [[0.13, 0.19], [0.3, 0.2], [0.6, 0.192], [1, 0.198]],
+      lowD: [[0.13, 0.116], [0.3, 0.126], [0.6, 0.12], [1, 0.124]],
+      folds: { amp: 0.008, count: 6, seed: 3.3, start: 0.45 }, hemCurve: 0.07, neckDrop: 0.008,
+    });
+    var map = shirtMap(base, stripe);
+    both(g, torsoGeo(spec), fabric(base, { map: map, roughness: 0.8, sheen: 0.5 }), base);
+    [-1, 1].forEach(function (s) {
+      both(g, sleeveGeo(s, { x: spec.shoulder.x + 0.004, y: -0.15 }, 0.6, 0.066, 0.046, 11, { foldAmp: 0.006 }),
+        fabric(base, { map: sleeveMap(base, null, { stripes: stripe }), roughness: 0.8, sheen: 0.5 }), base);
+    });
+    both(g, bandGeo(-0.006, 0.03, 0.083, 0.073, 0.02, 0), fabric(base, { map: map }), base);
+    g.add(new T.Mesh(shirtCollar(), fabric(base, { map: map, side: T.DoubleSide })));
+    for (var b = 0; b < 6; b++) buttonOn(g, spec, 0.25, 0.05 + b * 0.15, "#F4F1EA");
+    g.add(new T.Mesh(patchGeo(spec, 0.25 + 0.05, 0.25 + 0.1, 0.2, 0.33, 0.004), fabric(base, { map: map })));
+    return { group: g, top: 0.06, bottom: -0.86 };
+  };
+
+  /** A tube down a curve with a fixed frame: theta 0 = +x (outer side for the right leg), pi/2 = front. */
+  function legGeo(curve, radius, nu, nv) {
+    var X = new T.Vector3(1, 0, 0);
+    return surface(function (u, v) {
+      var P = curve.getPointAt(v), Tg = curve.getTangentAt(v);
+      var N = X.clone().addScaledVector(Tg, -X.dot(Tg)).normalize(), B = new T.Vector3().crossVectors(N, Tg).multiplyScalar(-1);
+      var th = u * Math.PI * 2, r = radius(v, th);
+      return { p: P.clone().addScaledVector(N, Math.cos(th) * r.r).addScaledVector(B, Math.sin(th) * r.r), shade: r.shade };
+    }, nu, nv);
+  }
+  /** One denim leg sheet (u around from the outer side; v from the waist): pockets, fly, fading. */
+  function legMap(base, side) {
+    var W = 1024, H = 2048, c = mottle(base, 0.08, W, H, true), x = c.getContext("2d");
+    var gr = x.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, "rgba(255,255,255,0.06)"); gr.addColorStop(0.3, "rgba(255,255,255,0.16)"); gr.addColorStop(0.5, "rgba(255,255,255,0.10)"); gr.addColorStop(1, "rgba(0,0,0,0.06)");
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    // u: 0 = +x side. Right leg (side +1): outer = 0, front = 0.25, inner = 0.5, back = 0.75.
+    // Left leg: outer = 0.5, front = 0.25, inner = 0 / 1, back = 0.75.
+    var front = W * 0.25, outerDir = side > 0 ? -1 : 1, innerDir = -outerDir;
+    x.strokeStyle = "#D9934A"; x.lineWidth = 4; x.setLineDash([12, 7]);
+    x.beginPath(); x.moveTo(front + outerDir * 20, 110); x.quadraticCurveTo(front + outerDir * 60, 330, front + outerDir * 190, 360); x.stroke(); // front pocket
+    x.beginPath(); x.moveTo(front + innerDir * 150, 110); x.lineTo(front + innerDir * 150, 470); x.quadraticCurveTo(front + innerDir * 150, 540, front + innerDir * 230, 560); x.stroke(); // fly stitch
+    var back = W * 0.75 + innerDir * 40; // back pocket
+    x.beginPath(); x.moveTo(back - 90, 200); x.lineTo(back + 90, 200); x.lineTo(back + 80, 440); x.lineTo(back, 500); x.lineTo(back - 80, 440); x.closePath(); x.stroke();
+    x.setLineDash([]);
+    x.strokeStyle = "rgba(0,0,0,0.25)"; x.lineWidth = 3; // side seam
+    var seam = side > 0 ? 2 : W * 0.5; x.beginPath(); x.moveTo(seam, 0); x.lineTo(seam, H); x.stroke();
+    x.fillStyle = "#B87333"; x.beginPath(); x.arc(front + outerDir * 200, 360, 9, 0, Math.PI * 2); x.fill(); // rivet
+    return texture(c, 1, 1, true);
+  }
+  BUILDERS.jeans = function (o) {
+    o = o || {};
+    var fit = { slim: [0.096, 0.068, 0.05], straight: [0.104, 0.086, 0.084], wide: [0.114, 0.12, 0.138] }[o.fit || "straight"];
+    var g = new T.Group(), base = o.color || "#33507A";
+    [-1, 1].forEach(function (s) {
+      var curve = new T.CatmullRomCurve3([
+        new T.Vector3(s * 0.064, -0.02, 0), new T.Vector3(s * 0.088, -0.26, 0.004),
+        new T.Vector3(s * 0.092, -0.62, 0.008), new T.Vector3(s * (0.094 + (fit[2] - 0.08) * 0.35), -1.06, 0)]);
+      var leg = legGeo(curve, function (v, th) {
+        var top = 0.124 - (0.124 - fit[0]) * smooth(0, 0.22, v);
+        var r = v < 0.55 ? lerp(top, fit[1], smooth(0.2, 0.55, v)) : lerp(fit[1], fit[2], smooth(0.55, 1, v));
+        var f = drape(th, v, 0.004, 5, s * 1.7, 0.55);
+        var knee = Math.exp(-Math.pow((v - 0.5) / 0.05, 2)) * 0.004 * Math.sin(th * 3 + 1);
+        var stack = smooth(0.9, 1, v) * 0.005 * Math.sin(th * 4 + v * 60);
+        return { r: r + f.d + knee + stack, shade: f.shade };
+      }, 72, 80);
+      both(g, leg, fabric(base, { map: legMap(base, s), roughness: 0.95, sheen: 0.3 }), base);
+    });
+    var band = bandGeo(-0.045, 0.05, 0.19, 0.128, 0, 0);
+    both(g, band, fabric(base, { roughness: 0.95, sheen: 0.3 }), base);
+    var btn = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, 0.006, 24), new T.MeshPhysicalMaterial({ color: "#B87333", metalness: 0.9, roughness: 0.35 }));
+    btn.rotation.x = Math.PI / 2; btn.position.set(0, -0.02, 0.131); g.add(btn);
+    for (var k = 0; k < 5; k++) { // belt loops
+      var a = Math.PI / 2 + (k - 2) * 0.62 + (k > 2 ? 0.9 : 0) - (k < 2 ? 0.9 : 0);
+      var loop = new T.Mesh(new T.BoxGeometry(0.012, 0.05, 0.006), fabric(base, { roughness: 0.95 }));
+      loop.position.set(Math.cos(a) * 0.192, -0.02, Math.sin(a) * 0.13); loop.lookAt(loop.position.clone().multiplyScalar(2)); g.add(loop);
+    }
+    return { group: g, top: 0.02, bottom: -1.08 };
+  };
+
+  BUILDERS.tee = function (o) {
+    o = o || {};
+    var fit = o.fit || "regular";
+    var F = { slim: { sw: 0.172, w: [0.172, 0.16, 0.164], len: 0.68, sl: 0.18, sr: [0.052, 0.046], sy: -0.15 },
+              regular: { sw: 0.195, w: [0.2, 0.198, 0.2], len: 0.7, sl: 0.22, sr: [0.066, 0.06], sy: -0.15 },
+              oversized: { sw: 0.24, w: [0.25, 0.252, 0.255], len: 0.76, sl: 0.3, sr: [0.085, 0.082], sy: -0.2 } }[fit];
+    var g = new T.Group(), base = o.color || "#CDB59A";
+    var big = fit === "oversized";
+    var spec = upperSpec({
+      len: F.len, shoulderW: F.sw, slope: big ? 0.035 : 0.055,
+      lowW: [[0.13, F.sw], [0.3, F.w[0]], [0.65, F.w[1]], [1, F.w[2]]],
+      lowD: [[0.13, 0.115], [0.3, 0.125 + (big ? 0.02 : 0)], [1, 0.12 + (big ? 0.025 : 0)]],
+      folds: { amp: big ? 0.014 : 0.006, count: 6, seed: 4.1, start: 0.4 }, neckDrop: 0.02,
+    });
+    var jersey = { roughness: 0.95, sheen: 0.6, sheenColor: "#e8dfee" };
+    both(g, torsoGeo(spec), fabric(base, jersey), base);
+    [-1, 1].forEach(function (s) {
+      both(g, sleeveGeo(s, { x: spec.shoulder.x + 0.004, y: F.sy }, F.sl, F.sr[0], F.sr[1], big ? 30 : 24, { foldAmp: 0.002, noElbow: true }), fabric(base, jersey), base);
+    });
+    both(g, bandGeo(-0.008, 0.016, 0.082, 0.072, 0, -0.03), fabric(base, { roughness: 1 }), base);
+    return { group: g, top: 0.06, bottom: -0.84 }; // one framing for every fit, so their sizes compare
+  };
+
+
+  // ─── the styling head with a bob haircut (AI Hairstyle) ───────────────────
+  /** A smooth, featureless head (u around, front at 0.25; v from the crown to the chin). */
+  function headPoint(u, v) {
+    var th = u * Math.PI * 2, ph = v * Math.PI * 0.86;
+    var c = Math.cos(th), s = Math.sin(th);
+    var front = Math.max(0, s);
+    var jaw = 1 - 0.3 * smooth(0.55, 0.86, v) * (0.6 + 0.4 * front);
+    var rx = 0.074 * jaw, rz = 0.088 * (1 - 0.12 * smooth(0.6, 0.86, v) * (1 - front));
+    var nose = 0.006 * Math.exp(-Math.pow((v - 0.56) / 0.07, 2)) * Math.exp(-Math.pow(c / 0.1, 2)) * front;
+    var brow = 0.005 * Math.exp(-Math.pow((v - 0.45) / 0.04, 2)) * front;
+    var r = Math.sin(ph);
+    return new T.Vector3(c * rx * r, 0.1 * Math.cos(ph) + 0.02, s * (rz * r + nose + brow));
+  }
+  BUILDERS.hairhead = function (o) {
+    o = o || {};
+    var g = new T.Group(), clay = o.skin || "#E8CFC4", hairCol = o.hair || "#3A2520";
+    var skin = new T.MeshPhysicalMaterial({ color: clay, roughness: 0.78, sheen: 0.5, sheenColor: new T.Color("#fff0ea") });
+    g.add(new T.Mesh(surface(function (u, v) { return { p: headPoint(u, v), shade: 1 }; }, 96, 80), skin));
+    // neck and a short bust
+    var bust = upperSpec({ len: 0.12, shoulderW: 0.15, neckW: 0.044, neckD: 0.044, slope: 0.05,
+      lowW: [[0.13, 0.15], [1, 0.13]], lowD: [[0.13, 0.08], [1, 0.07]], squareness: 2.0 });
+    var b = new T.Mesh(torsoGeo(bust), skin); b.position.y = -0.115; g.add(b);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.042, 0.045, 0.08, 40, 1, true), skin); neck.position.y = -0.08; g.add(neck);
+    // the bob: a shell over the skull, ending at the jaw, with a side-swept fringe
+    var strands = (function () { var c = canvas(1024, 1024), x = c.getContext("2d"); x.fillStyle = "#808080"; x.fillRect(0, 0, 1024, 1024);
+      for (var k = 0; k < 2600; k++) { var px = hash(k) * 1024, a = 30 + hash(k + 3) * 120; x.strokeStyle = "rgba(255,255,255," + (0.1 + hash(k + 7) * 0.3) + ")"; x.lineWidth = 1 + hash(k + 1) * 1.5;
+        x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + a * 0.1, 340, px - a * 0.1, 700, px + hash(k + 9) * 20 - 10, 1024); x.stroke(); }
+      return texture(c, 1, 1); })();
+    var hairMat = new T.MeshPhysicalMaterial({ color: hairCol, roughness: 0.42, sheen: 1, sheenRoughness: 0.35, sheenColor: new T.Color("#d9a88a"),
+      bumpMap: strands, bumpScale: 0.004, side: T.DoubleSide, vertexColors: true });
+    var hair = surface(function (u, v) {
+      var th = u * Math.PI * 2, s = Math.sin(th), c = Math.cos(th);
+      var face = Math.exp(-Math.pow(Math.atan2(c, s) / 0.85, 2)); // 1 at the front centre
+      // how far down the head the hair reaches: below the jaw at the sides/back, the brow at the front
+      var reach = lerp(0.78, 0.36, face) + 0.09 * Math.max(0, c) * face; // the fringe sweeps to one side
+      var vv = v * reach;
+      var p = headPoint(u, vv);
+      var n = p.clone().sub(new T.Vector3(0, 0.02, 0)).normalize();
+      var thick = 0.007 + 0.017 * smooth(0.3, 0.75, vv) * (1 - face) + 0.004 * (1 - vv)
+        + 0.004 * Math.exp(-Math.pow((u - 0.3) / 0.03, 2)) * (1 - smooth(0, 0.25, vv)); // the side part lifts a little
+      var tuck = smooth(0.82, 1, v) * 0.012 * (1 - face); // ends curl in (a bob)
+      var outward = new T.Vector3(n.x, 0, n.z).normalize();
+      var q = p.clone().addScaledVector(n, thick).addScaledVector(outward, 0.012 * smooth(0.35, 0.8, vv) * (1 - face) - tuck);
+      if (vv > 0.62) q.y -= (vv - 0.62) * 0.08; // fall straight below the ears
+      return { p: q, shade: 0.75 + 0.25 * (1 - smooth(0.6, 1, v)) };
+    }, 128, 60);
+    g.add(new T.Mesh(hair, hairMat));
+    return { group: g, top: 0.135, bottom: -0.25 };
+  };
+
+  // ─── the tailor's dress form with measuring tapes (Body Scan) ─────────────
+  function tapeTexture(alongV) {
+    var c = alongV ? canvas(64, 2048) : canvas(2048, 64), x = c.getContext("2d");
+    x.fillStyle = "#EBC65A"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#2B2420";
+    for (var k = 0; k < 2048; k += 12) {
+      var lg = (k / 12) % 10 === 0, len = lg ? 26 : 12;
+      if (alongV) { x.fillRect(0, k, len, 2); x.fillRect(64 - len, k, len, 2); }
+      else { x.fillRect(k, 0, 2, len); }
+    }
+    return texture(c, 1, 1, true);
+  }
+  BUILDERS.dressform = function () {
+    var g = new T.Group(), linen = "#E6D8C3";
+    var spec = upperSpec({
+      len: 0.66, shoulderW: 0.165, neckW: 0.055, neckD: 0.05, slope: 0.045,
+      lowW: [[0.13, 0.165], [0.24, 0.17], [0.42, 0.128], [0.7, 0.18], [0.92, 0.17], [1, 0.12]],
+      lowD: [[0.13, 0.105], [0.24, 0.125], [0.42, 0.098], [0.7, 0.12], [0.92, 0.11], [1, 0.08]],
+      squareness: 2.2,
+    });
+    var c = mottle(linen, 0.03, 2048, 1024), x = c.getContext("2d");
+    x.strokeStyle = "rgba(90,70,50,0.45)"; x.lineWidth = 3;
+    [0.19, 0.31, 0.69, 0.81, 0, 0.5, 1].forEach(function (u) {
+      x.beginPath(); x.moveTo(u * 2048, 120); x.bezierCurveTo(u * 2048 + 14, 400, u * 2048 - 12, 640, u * 2048, 1024); x.stroke();
+    });
+    g.add(new T.Mesh(torsoGeo(spec), fabric(linen, { map: texture(c, 1, 1, true), roughness: 0.95, sheen: 0.4 })));
+    var wood = new T.MeshPhysicalMaterial({ color: "#5A3B2A", roughness: 0.45, clearcoat: 0.6 });
+    var brass = new T.MeshPhysicalMaterial({ color: "#C9A25E", roughness: 0.3, metalness: 0.9 });
+    var plate = new T.Mesh(new T.CylinderGeometry(0.118, 0.118, 0.012, 48), wood); plate.scale.z = 0.7; plate.position.y = -0.665; g.add(plate);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.05, 0.055, 0.05, 40), new T.MeshPhysicalMaterial({ color: linen, roughness: 0.9 })); neck.scale.z = 0.9; neck.position.y = 0.02; g.add(neck);
+    var cap = new T.Mesh(new T.SphereGeometry(0.052, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), wood); cap.scale.set(1, 0.45, 0.9); cap.position.y = 0.045; g.add(cap);
+    var knob = new T.Mesh(new T.SphereGeometry(0.014, 20, 12), brass); knob.position.y = 0.075; g.add(knob);
+    var pole = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.62, 20), brass); pole.position.y = -0.98; g.add(pole);
+    var collar = new T.Mesh(new T.CylinderGeometry(0.022, 0.026, 0.05, 24), wood); collar.position.y = -0.69; g.add(collar);
+    for (var k = 0; k < 3; k++) {
+      var leg = new T.Mesh(new T.BoxGeometry(0.03, 0.022, 0.24), wood);
+      var a = k * Math.PI * 2 / 3 + Math.PI / 6;
+      leg.position.set(Math.sin(a) * 0.11, -1.28, Math.cos(a) * 0.11); leg.rotation.y = a; leg.rotation.x = 0.18; g.add(leg);
+    }
+    // tapes: one round the waist, one over the shoulders hanging down the front
+    var wy = spec.y(0.42), ww = spec.w(0.42) + 0.006, wd = spec.d(0.42) + 0.006;
+    var ring = surface(function (u, v) { var th = u * Math.PI * 2; return { p: new T.Vector3(Math.cos(th) * ww, wy + 0.012 - v * 0.024, Math.sin(th) * wd), shade: 1 }; }, 96, 2);
+    g.add(new T.Mesh(ring, new T.MeshPhysicalMaterial({ map: tapeTexture(false), roughness: 0.5, side: T.DoubleSide })));
+    var pts = [
+      new T.Vector3(-0.1, -0.5, 0.14), new T.Vector3(-0.11, -0.2, 0.14), new T.Vector3(-0.095, -0.03, 0.08),
+      new T.Vector3(-0.06, 0.012, -0.03), new T.Vector3(0.0, 0.02, -0.06), new T.Vector3(0.06, 0.012, -0.03),
+      new T.Vector3(0.095, -0.03, 0.08), new T.Vector3(0.115, -0.18, 0.14), new T.Vector3(0.11, -0.36, 0.15)];
+    g.add(new T.Mesh(ribbonGeo(pts, 0.024, { flutter: 0.001, nv: 200 }), new T.MeshPhysicalMaterial({ map: tapeTexture(true), roughness: 0.5, side: T.DoubleSide })));
+    return { group: g, top: 0.09, bottom: -1.34 };
+  };
+
+  // ─── stage ────────────────────────────────────────────────────────────────
+  var W = +(new URLSearchParams(location.search).get("w") || 720);
+  var H = +(new URLSearchParams(location.search).get("h") || 900);
+  var renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H);
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.physicallyCorrectLights = true;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new T.Scene();
+  var camera = new T.PerspectiveCamera(20, W / H, 0.1, 50);
+  scene.add(new T.HemisphereLight(0xfff8f4, 0x4a3440, 0.55));
+  var key = new T.DirectionalLight(0xfff3ea, 3.4); key.position.set(3.0, 3.6, 3.2); scene.add(key);
+  var fill = new T.DirectionalLight(0xe9e4ff, 0.5); fill.position.set(-3.5, 0.6, 2.4); scene.add(fill);
+  var rim = new T.DirectionalLight(0xffc7dc, 2.2); rim.position.set(-1.5, 2.5, -4.0); scene.add(rim);
+  var rim2 = new T.DirectionalLight(0xffe3ee, 1.4); rim2.position.set(2.5, 1.0, -3.5); scene.add(rim2);
+
+  var built = {}, current = null;
+  function show(item, opts) {
+    var keyName = item + JSON.stringify(opts || {});
+    if (current) scene.remove(current.pivot);
+    if (!built[keyName]) {
+      var r = BUILDERS[item](opts);
+      var pivot = new T.Group(); pivot.add(r.group);
+      built[keyName] = { pivot: pivot, top: r.top, bottom: r.bottom, group: r.group };
+    }
+    current = built[keyName];
+    scene.add(current.pivot);
+    // frame it: the item fills ~86% of the height
+    var hgt = current.top - current.bottom, mid = (current.top + current.bottom) / 2;
+    var dist = (hgt / 0.86) / 2 / Math.tan(camera.fov * Math.PI / 360);
+    camera.position.set(0, mid + dist * 0.12, dist);
+    camera.lookAt(0, mid, 0);
+  }
+
+  window.sfItems = function () { return Object.keys(BUILDERS); };
+  /** Render one frame and return it as a PNG data URL (transparent background). */
+  window.sfRender = function (item, angleDeg, opts, view) {
+    show(item, opts);
+    if (view) { // a close-up: view = {zoom, y}
+      var hgt = current.top - current.bottom;
+      var dist = (hgt / 0.86) / 2 / Math.tan(camera.fov * Math.PI / 360) / view.zoom;
+      camera.position.set(0, view.y + dist * 0.05, dist); camera.lookAt(0, view.y, 0);
+    }
+    current.pivot.rotation.y = angleDeg * Math.PI / 180;
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL("image/png");
+  };
+
+  var q = new URLSearchParams(location.search);
+  if (q.get("item")) window.sfRender(q.get("item"), +(q.get("angle") || 0));
+})();
+</script>
+</body>
+</html>

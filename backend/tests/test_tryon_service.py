@@ -34,9 +34,20 @@ def product(pid="outfitters:tee", slot="upper", name="Relaxed Fit Hoodie - F0123
                           scraped_at=datetime(2026, 11, 8, tzinfo=UTC))
 
 
-def photo_b64(size=(900, 1200), colour=(120, 140, 160), fmt="JPEG") -> str:
+def photo_b64(size=(900, 1200), colour=(120, 140, 160), fmt="JPEG", texture=True) -> str:
+    """A test photo of `colour`; with `texture` a fine checker pattern around it, so it is as sharp as a
+    real photo (24 Nov 2026: a flat colour is "too blurry" for the photo check)."""
     buf = io.BytesIO()
-    Image.new("RGB", size, colour).save(buf, fmt)
+    img = Image.new("RGB", size, colour)
+    if texture:
+        from PIL import ImageDraw
+
+        draw = ImageDraw.Draw(img)
+        darker = tuple(max(0, c - 30) for c in colour)
+        for y in range(0, size[1], 8):
+            for x in range((y // 8) % 2 * 8, size[0], 16):
+                draw.rectangle((x, y, x + 7, y + 7), fill=darker)
+    img.save(buf, fmt)
     return base64.b64encode(buf.getvalue()).decode()
 
 
@@ -386,7 +397,9 @@ def test_own_clothes_that_fit_are_tried_on_and_say_why(env):
     client, _, _ = env
     job = client.post("/tryon", json=own(category="dress"), headers=USER).json()
     assert job["fit"]["status"] == "fits" and job["fit"]["basis"] == "measurements"
-    assert job["fit"]["note"] == "Chest 110 cm on you 96 cm; waist 88 cm on you 82 cm"
+    assert job["details"]["tried_as"] == "full outfit" and job["details"]["size_in_stock"] is None
+    assert job["fit"]["note"] == ("Chest 110 cm around, yours 96 cm (14 cm of room); "
+                                  "waist 88 cm around, yours 82 cm (6 cm of room)")
 
 
 @pytest.mark.parametrize(("category", "chest", "waist", "part"), [
@@ -409,6 +422,7 @@ def test_own_clothes_that_are_far_too_big_say_so(env):
     assert res.status_code == 202
     fit = res.json()["fit"]
     assert fit["status"] == "big" and "Loose at the chest" in fit["note"]
+    assert "84 cm of room" in fit["note"] and "hang looser than the picture shows" in fit["note"]
 
 
 def test_a_missing_tape_measurement_only_skips_the_check(env):
@@ -430,16 +444,19 @@ def test_a_missing_profile_measurement_only_skips_the_check(env):
     assert res.status_code == 202 and res.json()["fit"]["status"] == "unknown"
 
 
-def test_a_catalog_item_too_small_by_its_chart_is_still_tried_on(env):
+def test_a_catalog_item_whose_largest_size_is_too_small_is_not_tried_on(env):
+    """SRDS SFR-025 / report decision table 3.4 (the user's call, 23 Nov 2026): not available in a
+    size that fits = try-on disabled, with the reason and the alternatives."""
     client, _, _ = env
     small = product("outfitters:small").model_copy(update={
         "sizes": ["S", "M"], "size_chart": {"S": {"chest_cm": 88.0}, "M": {"chest_cm": 94.0}}})
     env_state["catalog"]["outfitters:small"] = small
     res = client.post("/tryon", json=body("outfitters:small"), headers=USER)
-    assert res.status_code == 202  # brand clothes are never refused for size
-    fit = res.json()["fit"]
-    assert fit["status"] == "small"
-    assert "largest size is smaller than your chest" in fit["note"]
+    assert res.status_code == 422
+    err = res.json()["error"]
+    assert err["code"] == "TRYON_UNAVAILABLE" and err["details"]["reason"] == "size_too_small"
+    assert "even the largest size" in err["message"] and "open it on the store" in err["message"]
+    assert "chest 94 cm around, and you need at least 100 cm" in err["message"]
 
 
 def test_catalog_item_that_fits_by_its_chart_names_the_size(env):
@@ -448,13 +465,19 @@ def test_catalog_item_that_fits_by_its_chart_names_the_size(env):
         "sizes": ["M", "L"], "size_chart": {"M": {"chest_cm": 98.0}, "L": {"chest_cm": 104.0}}})
     job = client.post("/tryon", json=body("outfitters:fits"), headers=USER).json()
     assert job["fit"] == {"status": "fits", "basis": "size_chart", "size": "L",
-                          "note": "Size L from this product's size chart"}
+                          "note": "Size L from this product's size chart: chest 104 cm around, yours 96 cm "
+                                  "(8 cm of room)"}
+    # every result explained: what it is, how it was tried on, the size (24 Nov 2026)
+    details = job["details"]
+    assert details["tried_as"] == "top" and details["your_size"] == "L" and details["size_in_stock"] is True
+    assert details["garment"]
 
 
 def test_catalog_item_without_a_chart_is_allowed_with_a_warning(env):
     client, _, _ = env
     job = client.post("/tryon", json=body(), headers=USER).json()
-    assert job["fit"]["status"] == "unknown" and "doesn't publish a size chart" in job["fit"]["note"]
+    # the size can't be checked: tried on, with a warning (the user's choice, 23 Nov 2026)
+    assert job["fit"]["status"] == "unknown" and "couldn't confirm your size" in job["fit"]["note"]
 
 
 # ── SFR-025: the user's size sold out at the store (user's decision, 20 Nov 2026) ──
@@ -490,12 +513,41 @@ def test_2xl_and_xxl_are_the_same_size(env):
     assert client.post("/tryon", json=body(), headers=USER).json()["error"]["details"]["reason"] == "size_sold_out"
 
 
-def test_a_product_never_made_in_your_size_still_runs(env):
+def test_the_size_the_card_showed_is_the_size_checked(env):
+    """2 Dec 2026, the user's report: the chat showed XL products (the size they asked for), and the
+    try-on refused them as "not available in 3XL", the size from their profile measurements. The app
+    now sends the card's size; that one is checked."""
+    client, _, _ = env
+    env_state["estimated"]["size"] = "3XL"
+    env_state["catalog"]["outfitters:tee"] = product().model_copy(update={"sizes": ["L", "XL"],
+                                                                          "all_sizes": ["L", "XL", "XXL"]})
+    refused = client.post("/tryon", json=body(), headers=USER).json()["error"]  # no size sent: the profile's
+    assert refused["details"]["reason"] == "size_not_made" and "(3XL)" in refused["message"]
+    job = client.post("/tryon", json=body(size="X-Large"), headers=USER)  # the card's label for XL
+    assert job.status_code == 202 and job.json()["fit"]["status"] in ("fits", "unknown", "small", "big")
+
+
+def test_the_card_size_sold_out_since_is_still_refused(env):
+    client, _, _ = env
+    env_state["estimated"]["size"] = "M"
+    env_state["catalog"]["outfitters:tee"] = product().model_copy(update={"sizes": ["S", "M"],
+                                                                          "all_sizes": ["S", "M", "XL"]})
+    err = client.post("/tryon", json=body(size="XL"), headers=USER).json()["error"]
+    assert err["details"]["reason"] == "size_sold_out" and "(XL)" in err["message"]
+
+
+def test_a_product_never_made_in_your_size_is_not_tried_on(env):
+    """Report TC-17: a product stocked only in other sizes is disabled with "Not available in your
+    size (XL)" and the alternatives (SRDS SFR-025/027; the user's call, 23 Nov 2026)."""
     client, _, _ = env
     env_state["estimated"]["size"] = "XL"
     env_state["catalog"]["outfitters:tee"] = product().model_copy(update={"sizes": ["S", "M"],
                                                                           "all_sizes": ["S", "M"]})
-    assert client.post("/tryon", json=body(), headers=USER).status_code == 202  # a fit question, not stock
+    res = client.post("/tryon", json=body(), headers=USER)
+    assert res.status_code == 422
+    err = res.json()["error"]
+    assert err["details"]["reason"] == "size_not_made"
+    assert err["message"].startswith("Not available in your size (XL)") and "S, M only" in err["message"]
 
 
 def test_your_size_in_stock_runs_and_names_it(env):
@@ -677,6 +729,54 @@ def test_not_connected_gives_clear_503(env, monkeypatch):
     gpu_runner.reset_runner()
     res = client.post("/tryon", json=body(), headers=USER)
     assert res.status_code == 503 and res.json()["error"]["code"] == "TRYON_NOT_CONNECTED"
+
+
+def test_what_the_ai_had_to_guess_comes_with_the_result_and_with_a_reused_one(env, monkeypatch):
+    """24 Nov 2026: the reasons a picture is less exact are shown with it, also when it is reused."""
+    client, store, _ = env
+    tryon._known_notes.clear()
+    runner = gpu_runner.get_runner()
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 80), "red").save(buf, "JPEG")
+    monkeypatch.setattr(runner, "poll", lambda _cid: ViewOutcome("done", image_jpeg=buf.getvalue(),
+                                                                notes=["arms_drawn", "hands_in_front"]))
+    job = client.post("/tryon", json=body(), headers=USER).json()
+    res = client.get(f"/tryon/{job['job_id']}", headers=USER).json()
+    assert res["accuracy_notes"] == [tryon.ACCURACY_NOTES["arms_drawn"], tryon.ACCURACY_NOTES["hands_in_front"]]
+    assert res["views"][0]["notes"] == res["accuracy_notes"]
+    saved = store[res["views"][0]["storage_path"]]
+    assert tryon.notes_in(saved[:2048]) == ["arms_drawn", "hands_in_front"]
+    tryon._jobs.clear()
+    again = client.post("/tryon", json=body(), headers=USER).json()
+    assert again["views"][0]["cached"] and again["accuracy_notes"] == res["accuracy_notes"]
+
+
+@pytest.mark.parametrize(("photo", "code"), [
+    (photo_b64(colour=(5, 5, 5), texture=False), "TOO_DARK"),
+    (photo_b64(colour=(120, 140, 160), texture=False), "TOO_BLURRY"),  # nothing sharp at all
+])
+def test_a_black_or_smeared_photo_is_refused_with_the_side_named(env, photo, code):
+    client, _, _ = env
+    res = client.post("/tryon", json={"product_id": "outfitters:tee",
+                                       "views": [{"angle": "front", "image_base64": photo}]}, headers=USER)
+    assert res.status_code == 422
+    err = res.json()["error"]
+    assert err["code"] == code and "front photo" in err["message"] and err["details"]["angle"] == "front"
+
+
+def test_a_dim_photo_is_tried_on_and_the_result_says_why_it_is_less_exact(env, monkeypatch):
+    client, _, _ = env
+    tryon._known_notes.clear()
+    runner = gpu_runner.get_runner()
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 80), "red").save(buf, "JPEG")
+    monkeypatch.setattr(runner, "poll", lambda _cid: ViewOutcome("done", image_jpeg=buf.getvalue()))
+    dim = photo_b64(colour=(48, 46, 44))
+    job = client.post("/tryon", json={"product_id": "outfitters:tee",
+                                       "views": [{"angle": "front", "image_base64": dim}]}, headers=USER)
+    assert job.status_code == 202
+    res = client.get(f"/tryon/{job.json()['job_id']}", headers=USER).json()
+    assert tryon.ACCURACY_NOTES["photo_dark"] in res["accuracy_notes"]
 
 
 def test_person_not_found_becomes_a_friendly_view_message(env, monkeypatch):
@@ -1008,6 +1108,25 @@ def test_a_new_caption_makes_a_new_result():
     assert a != b
 
 
+def test_each_view_also_goes_to_the_gpu_at_full_resolution(env, monkeypatch):
+    """21 Nov 2026 (the user's own try-on: slim face, changed hands, blurry): the result is composed
+    into the photo at full resolution (up to 1536x2048, 3:4), so only the clothes change."""
+    client, _, _ = env
+    runner = gpu_runner.get_runner()
+    sent = []
+    monkeypatch.setattr(runner, "submit", lambda task: sent.append(task) or "call-1")
+    req = {"product_id": "outfitters:tee", "views": [{"angle": "front", "image_base64": photo_b64(size=(3072, 4080))}]}
+    assert client.post("/tryon", json=req, headers=USER).status_code == 202
+    task = sent[0]
+    assert Image.open(io.BytesIO(task.person_jpeg)).size == (768, 1024)  # the model's own input, as before
+    assert Image.open(io.BytesIO(task.person_full_jpeg)).size == (1536, 2048)  # capped, 3:4
+
+    sent.clear()
+    small = {"product_id": "outfitters:tee", "views": [{"angle": "front", "image_base64": photo_b64(size=(900, 1200))}]}
+    assert client.post("/tryon", json=small, headers={"x-user-id": "user-b"}).status_code == 202  # one job per user
+    assert Image.open(io.BytesIO(sent[0].person_full_jpeg)).size == (900, 1200)  # never enlarged
+
+
 def test_a_360_try_on_sends_its_four_views_to_the_gpu_together(env, monkeypatch):
     """20 Nov 2026: one view at a time made a 360° start take up to ~20 s."""
     import threading
@@ -1066,3 +1185,168 @@ def test_without_body_points_there_is_no_fitting_preview(env):
     job = client.post("/tryon", json=body(), headers=USER).json()  # the default check has no keypoints
     view = client.get(f"/tryon/{job['job_id']}", headers=USER).json()["views"][0]
     assert view["fitting_url"] is None and not any(p.endswith("_fit.jpg") for p in store)
+
+
+# ── learning from real users: rating a try-on (22 Nov 2026) ─────────────────
+
+
+@pytest.fixture
+def feedback_rows(monkeypatch):
+    rows: list[dict] = []
+
+    async def upsert(_client, table, new_rows, on_conflict):
+        assert table == "user_feedback" and on_conflict == "user_id,product_id,feedback_type"
+        rows.extend(new_rows)
+
+    monkeypatch.setattr(tryon, "service_upsert", upsert)
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_service_key", "test-key")
+    return rows
+
+
+def _finished_job(client) -> dict:
+    job = client.post("/tryon", json=body(), headers=USER).json()
+    return client.get(f"/tryon/{job['job_id']}", headers=USER).json()
+
+
+def test_a_rating_without_consent_keeps_no_photo(env, feedback_rows):
+    client, store, _ = env
+    job = _finished_job(client)
+    before = set(store)
+    res = client.post(f"/tryon/{job['job_id']}/feedback", json={"rating": 2, "problems": ["background", "face"],
+                                                                 "comment": " edges broken "}, headers=USER)
+    assert res.status_code == 200 and res.json() == {"stored": True, "training_saved": False}
+    assert set(store) == before  # nothing new was written
+    row = feedback_rows[-1]
+    assert row["user_id"] == "user-a" and row["product_id"] == "tryon:outfitters:tee"
+    assert row["feedback_type"] == "rating"
+    data = row["feedback_data"]
+    assert data["kind"] == "tryon" and data["rating"] == 2 and data["problems"] == ["background", "face"]
+    assert data["comment"] == "edges broken" and data["consent"] is False and data["training"] is None
+    assert data["results"] and data["results"][0].startswith("user-a/")
+
+
+def test_with_consent_the_photo_garment_and_result_are_kept_in_their_own_folder(env, feedback_rows):
+    client, store, _ = env
+    job = _finished_job(client)
+    res = client.post(f"/tryon/{job['job_id']}/feedback", json={"rating": 5, "consent": True}, headers=USER)
+    assert res.json() == {"stored": True, "training_saved": True}
+    folder = f"user-a/training/{job['job_id']}/"
+    assert {p for p in store if p.startswith(folder)} == {folder + "person_front.jpg", folder + "garment.jpg"}
+    training = feedback_rows[-1]["feedback_data"]["training"]
+    assert training["garment"] == folder + "garment.jpg" and training["persons"] == {"front": folder + "person_front.jpg"}
+    assert training["results"] == feedback_rows[-1]["feedback_data"]["results"]
+    assert feedback_rows[-1]["feedback_data"]["consent"] is True
+
+
+def test_nobody_can_rate_or_keep_photos_of_someone_elses_try_on(env, feedback_rows):
+    client, store, _ = env
+    job = _finished_job(client)
+    before = set(store)
+    res = client.post(f"/tryon/{job['job_id']}/feedback", json={"rating": 5, "consent": True},
+                      headers={"X-User-Id": "user-b"})
+    assert res.status_code == 404 and not feedback_rows and set(store) == before
+    # an expired try-on can still be rated by product, but nothing is kept for training
+    res = client.post("/tryon/gone-job/feedback", json={"rating": 4, "consent": True, "product_id": "outfitters:tee"},
+                      headers={"X-User-Id": "user-b"})
+    assert res.json() == {"stored": True, "training_saved": False}
+    assert feedback_rows[-1]["user_id"] == "user-b" and feedback_rows[-1]["feedback_data"]["training"] is None
+
+
+def test_a_rating_must_be_1_to_5_with_known_problems(env, feedback_rows):
+    client, _, _ = env
+    job = _finished_job(client)
+    for bad in ({"rating": 0}, {"rating": 6}, {"rating": 3, "problems": ["ugly"]}):
+        assert client.post(f"/tryon/{job['job_id']}/feedback", json=bad, headers=USER).status_code == 422
+
+
+# ── an Eastern outfit filed as a top is tried on as the full look (23 Nov 2026) ─────────────
+
+
+def test_a_sherwani_filed_as_a_top_with_a_model_photo_is_tried_on_whole_with_a_note(env):
+    client, _, _ = env
+    env_state["catalog"]["amir:sherwani"] = product("amir:sherwani", "upper", "Black Jamawar Sherwani with Shawl")
+    env_state["people_in_photos"].extend([1] * 8)  # every product photo shows the model wearing it
+    model = Image.new("RGB", (900, 1200), (120, 110, 100))
+    for url in ("https://cdn.example/tee.jpg", "https://cdn.example/model.jpg"):
+        env_state["photos"][url] = model
+    job = client.post("/tryon", json=body("amir:sherwani"), headers=USER).json()
+    assert job["category"] == "dress" and job["note"] and "full look" in job["note"]
+
+
+def test_a_plain_tee_with_its_flat_lay_stays_a_top(env):
+    client, _, _ = env
+    job = client.post("/tryon", json=body(), headers=USER).json()
+    assert job["category"] == "upper" and job["note"] is None
+
+
+# ── 3D turn (2 Dec 2026, services/tryon/spin3d.py) ───────────────────────────
+
+
+@pytest.fixture
+def spin_env(env, monkeypatch):
+    from services.tryon import spin3d
+
+    client, store, fetched = env
+
+    async def download(_client, _bucket, path):
+        return store.get(path)
+
+    monkeypatch.setattr(tryon, "storage_download", download)
+    spin3d.reset_spin_runner()
+    yield client, store
+    spin3d.reset_spin_runner()
+
+
+def _finished_job_id(client):
+    job = client.post("/tryon", json=body(), headers=USER).json()
+    assert client.get(f"/tryon/{job['job_id']}", headers=USER).json()["status"] == "done"
+    return job["job_id"]
+
+
+def test_the_3d_turn_is_36_private_frames_of_the_finished_try_on(spin_env):
+    client, store = spin_env
+    job_id = _finished_job_id(client)
+    started = client.post(f"/tryon/{job_id}/spin3d", headers=USER)
+    assert started.status_code == 202 and started.json()["status"] == "running"
+    done = client.get(f"/tryon/{job_id}/spin3d", headers=USER).json()
+    assert done["status"] == "done" and done["mode"] == "mock"
+    assert len(done["frame_urls"]) == 36 and len(done["frame_paths"]) == 36
+    assert all(p.startswith("user-a/") and p.endswith(".jpg") for p in done["frame_paths"])  # the user's folder
+    assert all(u.startswith("https://signed.example/tryon-results/user-a/") for u in done["frame_urls"])
+    assert sum(1 for p in store if "_3d/" in p) == 36
+
+
+def test_the_same_try_on_reuses_its_3d_frames(spin_env):
+    client, store = spin_env
+    job_id = _finished_job_id(client)
+    client.post(f"/tryon/{job_id}/spin3d", headers=USER)
+    client.get(f"/tryon/{job_id}/spin3d", headers=USER)
+    tryon._jobs[job_id].spin = None  # a new request for the same try-on (or after a restart)
+    again = client.post(f"/tryon/{job_id}/spin3d", headers=USER).json()
+    assert again["status"] == "done" and len(again["frame_urls"]) == 36
+
+
+def test_3d_needs_a_finished_try_on_and_is_private(spin_env, monkeypatch):
+    client, _ = spin_env
+    monkeypatch.setattr(settings, "tryon_mock_delay_seconds", 60.0)
+    from services.tryon import gpu_runner as gr
+
+    gr.reset_runner()
+    job = client.post("/tryon", json=body(pid="outfitters:tee"), headers=USER).json()
+    early = client.post(f"/tryon/{job['job_id']}/spin3d", headers=USER)
+    assert early.status_code == 409 and early.json()["error"]["code"] == "TRYON_NOT_READY"
+    other = client.post(f"/tryon/{job['job_id']}/spin3d", headers={"x-user-id": "user-b"})
+    assert other.status_code == 404  # never another user's try-on
+    assert client.get(f"/tryon/{job['job_id']}/spin3d", headers=USER).status_code == 404  # none started
+
+
+def test_3d_switched_off_says_so(spin_env, monkeypatch):
+    from services.tryon import spin3d
+
+    client, _ = spin_env
+    job_id = _finished_job_id(client)
+    monkeypatch.setattr(settings, "spin3d_enabled", False)
+    spin3d.reset_spin_runner()
+    res = client.post(f"/tryon/{job_id}/spin3d", headers=USER)
+    assert res.status_code == 503 and res.json()["error"]["code"] == "SPIN3D_UNAVAILABLE"

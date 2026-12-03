@@ -10,10 +10,9 @@ entries: they could only link to collection pages.
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 from services.recommendation.keyword_ranking import product_matches_requested_color
 from shared.feed_brands import brand_name
+from shared.product_links import is_product_page
 from shared.schemas.catalog import ScrapedProduct
 from shared.schemas.recommendation import UserProfileInput
 from shared.taxonomy import (
@@ -25,15 +24,7 @@ from shared.taxonomy import (
 _GENDER_TAG = {"men": "male", "women": "female", "unisex": "unisex"}
 
 
-def is_product_page(url: str) -> bool:
-    """True for an exact product page (https://<shop>/products/<handle>),
-    false for home, collection or search pages."""
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return False
-    parts = [p for p in parsed.path.split("/") if p]
-    return parsed.scheme == "https" and bool(parsed.netloc) and "products" in parts[:-1]
+__all__ = ["catalog_item", "is_product_page", "local_products"]
 
 
 def catalog_item(product: ScrapedProduct) -> dict:

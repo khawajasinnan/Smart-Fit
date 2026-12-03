@@ -1,0 +1,17 @@
+# prepare_pack.py on Kaggle: IDM-VTON's preprocessing (OpenPose, human parsing, DensePose via the
+# detectron2 vendored in its repo), installed on top of requirements-lora.txt. Same pins as the app's
+# Modal image (services/tryon/modal_app.py), so the masks match what the app serves.
+opencv-python-headless==4.10.0.84
+onnxruntime==1.19.2
+scipy==1.11.4
+scikit-image==0.24.0
+fvcore==0.1.5.post20221221
+iopath==0.1.9
+omegaconf==2.3.0
+cloudpickle==3.0.0
+pycocotools==2.0.8
+av==12.3.0
+matplotlib==3.8.4
+termcolor==2.4.0
+tabulate==0.9.0
+yacs==0.1.8

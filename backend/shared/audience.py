@@ -1,10 +1,8 @@
-"""Adult-only products: SmartFit recommends clothing for men and women 18+.
+"""Catalog audience checks.
 
-One rule for every product source (live chat search, catalog import,
-recommendation guard). A product is children's wear when its tags, category,
-title or link name the children's section, or its sizes are age sizes
-("3-4Y", "6-12M"). Word matches are whole words, so adult styles survive:
-"boyfriend jeans", "baby pink", "babydoll dress", "girlfriend fit", "mini skirt".
+Children's wear is excluded from all recommendation sources. The separate
+18+ rule for bras and underwear is enforced against the user's saved profile
+date of birth in the recommendation service.
 """
 
 from __future__ import annotations
@@ -57,7 +55,7 @@ def is_kids_item(
 
 
 def is_adult_product(product: dict) -> bool:
-    """For the scraper's product dicts (title, tags, category, product_url, sizes)."""
+    """True for non-children's clothing; this is not an age-verification check."""
     return not is_kids_item(
         product.get("title") or "",
         product.get("tags") or [],

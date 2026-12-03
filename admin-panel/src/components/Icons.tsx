@@ -15,4 +15,4 @@ export const IconBan = () => (<svg viewBox="0 0 24 24" {...base}><circle cx="12"
 export const IconClock = () => (<svg viewBox="0 0 24 24" {...base}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
 export const IconPause = () => (<svg viewBox="0 0 24 24" {...base}><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></svg>);
 
-export const BrandMark = () => <img src="/favicon.svg" width={34} height={34} alt="" />;
+export const BrandMark = () => <img src="/logo.png" width={34} height={34} alt="" />; // the app logo (1 Dec 2026)

@@ -43,7 +43,7 @@ void main() {
       bundle: _Bundle({Env.assetPath: jsonEncode({'SUPABASE_URL': '  ', 'SUPABASE_ANON_KEY': 'k'})}),
     );
     expect(Env.missing, ['SUPABASE_URL']);
-    expect(Env.adminEmail, 'admin@smartfit.pk');
+    expect(Env.adminEmail, 'smartfit.pk1@gmail.com');
   });
 
   test('no dev.json bundled: nothing changes, nothing throws', () async {

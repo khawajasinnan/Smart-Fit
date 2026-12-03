@@ -51,10 +51,12 @@ def _mid(points: list[Keypoint]) -> tuple[float, float]:
 
 
 def check_person(
-    keypoints: Sequence[Keypoint | None], people: int, category: str, angle: str, img_w: int, img_h: int
+    keypoints: Sequence[Keypoint | None], people: int, category: str, angle: str, img_w: int, img_h: int,
+    where: str | None = None,
 ) -> PersonCheck:
-    """category: 'upper' | 'lower' | 'dress'; angle: 'front' | 'right' | 'back' | 'left'."""
-    where = f"the {angle} photo"
+    """category: 'upper' | 'lower' | 'dress'; angle: 'front' | 'right' | 'back' | 'left'.
+    where: how the messages name the photo (default "the front photo" etc.)."""
+    where = where or f"the {angle} photo"
     if people > 1:
         return PersonCheck(False, "MULTIPLE_PEOPLE",
                            f"There's more than one person in {where}. Please take it with only you in the picture.")
@@ -69,7 +71,7 @@ def check_person(
                            "so you're visible from head to knees.")
     if angle == "front" and (len(shoulders) < 2 or len(hips) < 2):
         return PersonCheck(False, "NO_PERSON",
-                           "In the front photo, please face the camera with both shoulders and hips visible.")
+                           f"In {where}, please face the camera with both shoulders and hips visible.")
 
     (sx, sy), (hx, hy) = _mid(shoulders), _mid(hips)
     dx, dy = (hx - sx) * img_w, (hy - sy) * img_h
@@ -82,7 +84,7 @@ def check_person(
                            f"You look too small in {where}. Come a little closer so your body fills most of the photo.")
 
     if angle == "front" and not _found(keypoints, *HEAD):
-        return PersonCheck(False, "BODY_CUT_OFF", "Your head is cut off in the front photo. Please include your head.")
+        return PersonCheck(False, "BODY_CUT_OFF", f"Your head is cut off in {where}. Please include your head.")
     knees = _found(keypoints, "left_knee", "right_knee")
     ankles = _found(keypoints, "left_ankle", "right_ankle")
     if category == "lower" and (not knees or not ankles):
@@ -92,4 +94,24 @@ def check_person(
     if category == "dress" and not knees and not ankles:  # a long kameez / dress may hide the knees
         return PersonCheck(False, "BODY_CUT_OFF",
                            f"A full outfit needs you visible down to at least the knees in {where}. Step back a little.")
+    return PersonCheck(True)
+
+
+def check_profile_photo(
+    keypoints: Sequence[Keypoint | None], people: int, face_found: bool, img_w: int, img_h: int
+) -> PersonCheck:
+    """The profile photo (1 Dec 2026): the body shape, size and skin tone are read from it, so it
+    must be one real person facing the camera, face visible, standing, head to knees in the photo.
+    Same rules as the try-on front photo, plus a visible face and the knees."""
+    verdict = check_person(keypoints, people, "upper", "front", img_w, img_h, where="your photo")
+    if not verdict.ok:
+        return verdict
+    if not face_found:
+        return PersonCheck(False, "NO_FACE",
+                           "We can't see your face clearly. Face the camera in good light, without sunglasses or "
+                           "a mask.")
+    if not _found(keypoints, "left_knee", "right_knee"):
+        return PersonCheck(False, "BODY_CUT_OFF",
+                           "Your photo stops above the knees. We need you from head to knees to read your body "
+                           "shape, so step back or ask someone to take it.")
     return PersonCheck(True)

@@ -9,6 +9,7 @@ import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
 import 'package:smartfit/features/auth/widgets/social_sign_in_buttons.dart';
+import 'package:smartfit/features/auth/widgets/auth_mascot_note.dart';
 import 'package:smartfit/features/auth/screens/onboarding_screen.dart';
 import 'package:smartfit/shared_widgets/notice_banner.dart';
 import 'package:smartfit/shared_widgets/sf_animated_size.dart';
@@ -84,7 +85,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final identifier = _identifierController.text.trim();
     final success = await ref
         .read(authNotifierProvider.notifier)
-        .signInWithIdentifier(identifier: identifier, password: _passwordController.text);
+        .signInWithIdentifier(
+          identifier: identifier,
+          password: _passwordController.text,
+        );
     if (!success) return;
 
     TextInput.finishAutofillContext();
@@ -122,8 +126,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           'your profile, wardrobe and chats are still here.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Stay signed out')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Reactivate')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Stay signed out'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reactivate'),
+          ),
         ],
       ),
     );
@@ -154,9 +164,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ref.read(authNotifierProvider.notifier).clearError();
       }
       final becamePending =
-          next.status == AuthStatus.reactivationRequired && prev?.status != AuthStatus.reactivationRequired;
-      if (becamePending || (next.status == AuthStatus.reactivationRequired && next.errorMessage != null)) {
-        if (next.errorMessage != null) setState(() => _error = next.errorMessage);
+          next.status == AuthStatus.reactivationRequired &&
+          prev?.status != AuthStatus.reactivationRequired;
+      if (becamePending ||
+          (next.status == AuthStatus.reactivationRequired &&
+              next.errorMessage != null)) {
+        if (next.errorMessage != null) {
+          setState(() => _error = next.errorMessage);
+        }
         _askToReactivate();
       }
     });
@@ -166,7 +181,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return SFScaffold(
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.xs, AppSpace.gutter, AppSpace.xxl),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          AppSpace.xs,
+          AppSpace.gutter,
+          AppSpace.xxl,
+        ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,7 +197,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 height: 48,
                 child: canPop
                     ? IconButton(
-                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
                         onPressed: () => Navigator.of(context).maybePop(),
                         icon: const Icon(Icons.arrow_back_rounded),
                       )
@@ -187,12 +209,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: AppSpace.md),
             const Align(
               alignment: Alignment.centerLeft,
-              child: SFEntrance(child: SFBrandLockup(markSize: 52, fontSize: 28, tagline: true)),
+              child: SFEntrance(
+                child: SFBrandLockup(markSize: 52, fontSize: 28, tagline: true),
+              ),
             ),
-            const SizedBox(height: AppSpace.xl),
+            // tighter for the taller neo-brutalist type: "Log in" stays on a 390 x 844 screen (30 Nov 2026)
+            const SizedBox(height: AppSpace.md),
             SFEntrance(
               index: 1,
-              child: Semantics(header: true, child: Text('Welcome back', style: context.tt.displaySmall)),
+              child: Semantics(
+                header: true,
+                child: Text('Welcome back', style: context.tt.displaySmall),
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
             SFEntrance(
@@ -202,7 +230,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 style: context.tt.bodyLarge?.copyWith(color: sf.textMuted),
               ),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
             SFAnimatedSize(
               child: restriction == null
                   ? const SizedBox(width: double.infinity)
@@ -212,7 +240,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         tone: NoticeTone.warning,
                         title: 'Account restricted',
                         message: restriction,
-                        onClose: () => ref.read(authNotifierProvider.notifier).clearRestriction(),
+                        onClose: () => ref
+                            .read(authNotifierProvider.notifier)
+                            .clearRestriction(),
                       ),
                     ),
             ),
@@ -224,7 +254,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: NoticeBanner(
                         tone: NoticeTone.info,
                         message: info,
-                        onClose: () => ref.read(authNotifierProvider.notifier).clearInfo(),
+                        onClose: () =>
+                            ref.read(authNotifierProvider.notifier).clearInfo(),
                       ),
                     ),
             ),
@@ -240,6 +271,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          const AuthMascotNote.login(),
+                          const SizedBox(height: AppSpace.md),
                           SFTextField(
                             controller: _identifierController,
                             label: 'Email or username',
@@ -248,10 +281,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
                             autocorrect: false,
-                            autofillHints: const [AutofillHints.email, AutofillHints.username],
+                            autofillHints: const [
+                              AutofillHints.email,
+                              AutofillHints.username,
+                            ],
                             onChanged: _clearError,
                             onSubmitted: (_) => _passwordFocus.requestFocus(),
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Enter your email or username' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Enter your email or username'
+                                : null,
                           ),
                           const SizedBox(height: AppSpace.md),
                           SFTextField(
@@ -265,11 +303,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             autofillHints: const [AutofillHints.password],
                             onChanged: _clearError,
                             onSubmitted: (_) => _login(),
-                            validator: (v) => v == null || v.isEmpty ? AppStrings.passwordRequired : null,
+                            validator: (v) => v == null || v.isEmpty
+                                ? AppStrings.passwordRequired
+                                : null,
                             suffix: IconButton(
-                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                              icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
                             ),
                           ),
                           const SizedBox(height: AppSpace.xs),
@@ -282,23 +330,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               MergeSemantics(
                                 child: InkWell(
                                   borderRadius: AppRadius.smAll,
-                                  onTap: () => setState(() => _rememberMe = !_rememberMe),
+                                  onTap: () => setState(
+                                    () => _rememberMe = !_rememberMe,
+                                  ),
                                   // Compact checkbox; the whole row is the
                                   // (44 px high) tap target.
                                   child: ConstrainedBox(
-                                    constraints: const BoxConstraints(minHeight: 44),
+                                    constraints: const BoxConstraints(
+                                      minHeight: 44,
+                                    ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Checkbox(
                                           value: _rememberMe,
                                           visualDensity: VisualDensity.compact,
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          onChanged: (v) => setState(() => _rememberMe = v ?? false),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          onChanged: (v) => setState(
+                                            () => _rememberMe = v ?? false,
+                                          ),
                                         ),
                                         Padding(
-                                          padding: const EdgeInsets.only(left: AppSpace.xxs, right: AppSpace.xs),
-                                          child: Text('Remember me', style: context.tt.bodyMedium),
+                                          padding: const EdgeInsets.only(
+                                            left: AppSpace.xxs,
+                                            right: AppSpace.xs,
+                                          ),
+                                          child: Text(
+                                            'Remember me',
+                                            style: context.tt.bodyMedium,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -306,8 +367,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               TextButton(
-                                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
-                                onPressed: () => context.push(RoutePaths.forgotPassword),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpace.xs,
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    context.push(RoutePaths.forgotPassword),
                                 child: const Text('Forgot password?'),
                               ),
                             ],
@@ -316,8 +382,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: _error == null
                                 ? const SizedBox(width: double.infinity)
                                 : Padding(
-                                    padding: const EdgeInsets.only(top: AppSpace.sm),
-                                    child: NoticeBanner(tone: NoticeTone.error, message: _error!),
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpace.sm,
+                                    ),
+                                    child: NoticeBanner(
+                                      tone: NoticeTone.error,
+                                      message: _error!,
+                                    ),
                                   ),
                           ),
                           const SizedBox(height: AppSpace.lg),
@@ -342,7 +413,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Center(
                 child: TextButton(
                   // Replace so back from register returns to the welcome screen.
-                  onPressed: () => canPop ? context.pushReplacement(RoutePaths.register) : context.go(RoutePaths.register),
+                  onPressed: () => canPop
+                      ? context.pushReplacement(RoutePaths.register)
+                      : context.go(RoutePaths.register),
                   child: Text.rich(
                     TextSpan(
                       text: 'New to SmartFit? ',
@@ -350,7 +423,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       children: [
                         TextSpan(
                           text: 'Create an account',
-                          style: context.tt.bodyMedium?.copyWith(color: sf.accentText, fontWeight: FontWeight.w700),
+                          style: context.tt.bodyMedium?.copyWith(
+                            color: sf.accentText,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),

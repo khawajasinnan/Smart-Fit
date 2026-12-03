@@ -62,6 +62,32 @@ class TryOnFit {
 
 enum TryOnJobStatus { running, done, partial, failed }
 
+/// What was tried on and how, with the size (24 Nov 2026): every result explained.
+class TryOnDetails {
+  const TryOnDetails({required this.garment, required this.triedAs, this.garmentType, this.yourSize, this.sizeInStock});
+
+  final String garment;
+  final String? garmentType;
+
+  /// "top" | "bottoms" | "full outfit"
+  final String triedAs;
+  final String? yourSize;
+
+  /// true: in stock in your size; null: couldn't be checked.
+  final bool? sizeInStock;
+
+  static TryOnDetails? fromJson(Object? json) {
+    if (json is! Map) return null;
+    return TryOnDetails(
+      garment: json['garment']?.toString() ?? '',
+      garmentType: json['garment_type'] as String?,
+      triedAs: json['tried_as']?.toString() ?? 'top',
+      yourSize: json['your_size'] as String?,
+      sizeInStock: json['size_in_stock'] as bool?,
+    );
+  }
+}
+
 class TryOnView {
   const TryOnView({
     required this.angle,
@@ -112,9 +138,18 @@ class TryOnJob {
     required this.elapsedSeconds,
     required this.estimatedSeconds,
     this.fit,
+    this.note,
+    this.details,
+    this.accuracyNotes = const [],
   });
 
+  final TryOnDetails? details;
+
   final TryOnFit? fit;
+
+  /// Why the picture is less exact: parts the AI had to draw, loose clothes, hands in front ...
+  /// (24 Nov 2026), each once.
+  final List<String> accuracyNotes;
   final String jobId;
   final TryOnJobStatus status;
   final String productId;
@@ -127,6 +162,9 @@ class TryOnJob {
   final String modelVersion;
   final double elapsedSeconds;
   final int estimatedSeconds;
+
+  /// Shown with the result, e.g. that it is the full look of the store's photo (23 Nov 2026).
+  final String? note;
 
   bool get isRunning => status == TryOnJobStatus.running;
 
@@ -158,8 +196,89 @@ class TryOnJob {
     ],
     isTestMode: json['mode'] == 'mock',
     modelVersion: json['model_version'] as String? ?? '',
+    note: json['note'] as String?,
+    details: TryOnDetails.fromJson(json['details']),
+    accuracyNotes: [
+      for (final n in (json['accuracy_notes'] as List<dynamic>? ?? const []))
+        if (n is String && n.isNotEmpty) n,
+    ],
     elapsedSeconds: (json['elapsed_seconds'] as num?)?.toDouble() ?? 0,
     estimatedSeconds: (json['estimated_seconds'] as num?)?.toInt() ?? 0,
     fit: TryOnFit.fromJson(json['fit']),
   );
+}
+
+/// A try-on the user kept in their account (29 Nov 2026): a store product or their own clothes.
+class SavedTryOn {
+  const SavedTryOn({
+    required this.id,
+    required this.title,
+    required this.paths,
+    this.garmentPath,
+    this.product,
+    required this.savedAt,
+  });
+
+  factory SavedTryOn.fromJson(Map<String, dynamic> json) => SavedTryOn(
+        id: (json['id'] ?? '').toString(),
+        title: (json['title'] ?? 'My try-on').toString(),
+        paths: {
+          for (final e in ((json['paths'] as Map?) ?? const {}).entries) e.key.toString(): e.value.toString(),
+        },
+        garmentPath: json['garment_path'] as String?,
+        product: json['product'] is Map ? Map<String, dynamic>.from(json['product'] as Map) : null,
+        savedAt: DateTime.tryParse((json['saved_at'] ?? '').toString()) ?? DateTime.now(),
+      );
+
+  final String id;
+  final String title;
+
+  /// side id ("front", "right", "back", "left") -> storage path of the result image
+  final Map<String, String> paths;
+
+  /// The clothes photo (own clothes), for the card.
+  final String? garmentPath;
+
+  /// The store product's card data; null for the user's own clothes.
+  final Map<String, dynamic>? product;
+  final DateTime savedAt;
+
+  bool get isOwnClothes => product == null;
+
+  /// The picture for the card: the front try-on, else the first side.
+  String? get coverPath => paths['front'] ?? (paths.isEmpty ? null : paths.values.first);
+}
+
+
+/// The 3D turn of a finished try-on (2 Dec 2026): 36 pictures of the user's 3D model in the outfit, 10
+/// degrees apart, frame 0 facing the camera. Made on the GPU in 1-3 minutes.
+class Spin3DJob {
+  const Spin3DJob({
+    required this.status,
+    this.frameUrls = const [],
+    this.message,
+    this.elapsedSeconds = 0,
+    this.estimatedSeconds = 180,
+    this.isTestMode = false,
+  });
+
+  factory Spin3DJob.fromJson(Map<String, dynamic> json) => Spin3DJob(
+        status: json['status'] as String? ?? 'failed',
+        frameUrls: [for (final u in (json['frame_urls'] as List<dynamic>? ?? const [])) u as String],
+        message: json['message'] as String?,
+        elapsedSeconds: (json['elapsed_seconds'] as num?)?.toDouble() ?? 0,
+        estimatedSeconds: (json['estimated_seconds'] as num?)?.toInt() ?? 180,
+        isTestMode: json['mode'] == 'mock',
+      );
+
+  /// running | done | failed
+  final String status;
+  final List<String> frameUrls;
+  final String? message;
+  final double elapsedSeconds;
+  final int estimatedSeconds;
+  final bool isTestMode;
+
+  bool get isRunning => status == 'running';
+  bool get isDone => status == 'done' && frameUrls.isNotEmpty;
 }

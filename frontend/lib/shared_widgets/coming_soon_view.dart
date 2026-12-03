@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smartfit/core/constants/app_colors.dart';
 import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/shared_widgets/safe_network_image.dart';
@@ -74,8 +75,8 @@ class ComingSoonView extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(gradient: sf.brandGradient, borderRadius: AppRadius.pillAll),
                           child: Text(
-                            eyebrow.toUpperCase(),
-                            style: context.tt.labelSmall?.copyWith(color: sf.onBrand, letterSpacing: 1.4),
+                            eyebrow,
+                            style: context.tt.labelSmall?.copyWith(color: sf.onBrand, letterSpacing: 0),
                           ),
                         ),
                       ),
@@ -150,7 +151,7 @@ class _PointRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: sf.surfaceElevated,
         borderRadius: AppRadius.lgAll,
-        border: Border.all(color: sf.divider),
+        border: Border.all(color: AppColors.ink, width: AppBorders.width),
       ),
       child: Row(
         children: [

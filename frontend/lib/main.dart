@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:smartfit/core/constants/env.dart';
+import 'package:smartfit/core/constants/app_colors.dart';
 import 'package:smartfit/core/utils/auth_url_cleanup.dart';
+import 'package:smartfit/core/theme/app_theme.dart';
 import 'package:smartfit/core/providers/theme_provider.dart';
+import 'package:smartfit/shared_widgets/garment_looks.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
 import 'package:smartfit/app.dart';
 import 'package:smartfit/core/notifications/notification_service.dart';
 import 'package:smartfit/features/chatbot/notifications/zayn_notifications.dart';
@@ -15,7 +19,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // End-to-end tests (Playwright, e2e/) drive the web build through the accessibility
   // tree, which the web only builds on request. Only in builds made with --dart-define=E2E=true.
-  if (const bool.fromEnvironment('E2E')) SemanticsBinding.instance.ensureSemantics();
+  if (const bool.fromEnvironment('E2E')) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
 
   // Lock to portrait mode
   await SystemChrome.setPreferredOrientations([
@@ -33,10 +39,7 @@ void main() async {
   }
 
   // Initialize Supabase
-  await Supabase.initialize(
-    url: Env.supabaseUrl,
-    anonKey: Env.supabaseAnonKey,
-  );
+  await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
   // Google sign-in on the web returns with ?code=...; it has been used now.
   clearAuthCallbackFromUrl();
 
@@ -44,13 +47,18 @@ void main() async {
   await Hive.initFlutter();
 
   final themeMode = await ThemeNotifier.loadSaved();
+  // a different 3D piece and colour than last time (shared_widgets/garment_looks.dart)
+  GarmentLooks.current = await GarmentLooks.loadForLaunch();
+  await StylistChoice.load(); // Zeno or Aiza (Settings -> AI stylist)
 
   // iOS needs the notification button sets before notifications start.
   NotificationService.instance.darwinCategories = zaynDarwinCategories();
 
   runApp(
     ProviderScope(
-      overrides: [themeProvider.overrideWith((ref) => ThemeNotifier(themeMode))],
+      overrides: [
+        themeProvider.overrideWith((ref) => ThemeNotifier(themeMode)),
+      ],
       child: const SmartFitApp(),
     ),
   );
@@ -66,8 +74,9 @@ class ConfigErrorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
       home: Scaffold(
-        backgroundColor: const Color(0xFFFCF4FB),
+        backgroundColor: AppColors.surface0,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -75,18 +84,22 @@ class ConfigErrorApp extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.settings_suggest_rounded, size: 48, color: Color(0xFF0A7D3B)),
+                Icon(
+                  Icons.settings_suggest_rounded,
+                  size: 48,
+                  color: AppColors.rose,
+                ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'SmartFit needs its configuration',
-                  style: TextStyle(fontFamily: 'SpaceGrotesk', fontSize: 24, fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Missing: ${missing.join(', ')}\n\n'
                   'Copy frontend/env/env.example.json to frontend/env/dev.json, fill in the values, '
                   'then stop the app and run it again:\n\nflutter run',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 15, height: 1.5),
+                  style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ],
             ),

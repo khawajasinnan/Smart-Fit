@@ -23,6 +23,7 @@ from gateway.middleware.auth import AuthUser
 from gateway.middleware.rbac import require_admin
 from gateway.proxy import get_client
 from shared.config import settings
+from shared.feed_brands import brand_name
 from shared.schemas.errors import AppError, ErrorEnvelope
 from shared.supabase_client import service_count, service_select, service_update
 
@@ -89,9 +90,36 @@ async def ml_status(_: AuthUser = Depends(require_admin)) -> dict[str, Any]:
         except (httpx.HTTPError, ValueError):
             return name, {"up": False}
 
+    async def tryon() -> tuple[str, dict[str, Any]]:
+        try:  # shoppers' try-on ratings (the retrain kit's raw material): counts only, no photos
+            rows = await service_select(get_client(), "user_feedback", {
+                "select": "feedback_data", "product_id": "like.tryon:*", "feedback_type": "eq.rating",
+                "order": "created_at.desc", "limit": "5000"})
+            return "tryon", ad.tryon_feedback_summary(rows)
+        except AppError:
+            return "tryon", {"up": False}
+
     results = await asyncio.gather(one("recommendation", settings.recommendation_url),
-                                   one("scoring", settings.scoring_url))
+                                   one("scoring", settings.scoring_url), tryon())
     return dict(results)
+
+
+class RetrainRequest(BaseModel):
+    target: Literal["recommendation", "scoring"]
+
+
+@router.post("/ml/retrain", status_code=202)
+async def retrain_now(body: RetrainRequest, _: AuthUser = Depends(require_admin)) -> dict[str, Any]:
+    """Admin "Retrain now" (22 Nov 2026): the service retrains from all real feedback in the
+    background; the new model goes live only if it is at least as good on held-out real feedback."""
+    url = settings.recommendation_url if body.target == "recommendation" else settings.scoring_url
+    try:
+        res = await get_client().post(f"{url.rstrip('/')}/ml/retrain", timeout=10.0)
+    except httpx.HTTPError as exc:
+        raise AppError(503, "SERVICE_UNAVAILABLE", f"The {body.target} service isn't reachable.") from exc
+    if res.status_code != 202:
+        raise AppError(502, "UPSTREAM_ERROR", f"The {body.target} service couldn't start retraining.")
+    return {"target": body.target, **res.json()}
 
 
 # ── users (SFR-039) ─────────────────────────────────────────────────────────
@@ -250,6 +278,12 @@ async def import_csv(body: dict[str, Any], _: AuthUser = Depends(require_admin))
     return await _scraper("POST", "/catalog/import-csv", json=body)
 
 
+@router.post("/catalog/import-products")
+async def import_products(body: dict[str, Any], _: AuthUser = Depends(require_admin)) -> Any:
+    """Any store's products from the general CSV template (24 Nov 2026)."""
+    return await _scraper("POST", "/catalog/import-products", json=body)
+
+
 # ── scraper configuration (SFR-040) ─────────────────────────────────────────
 
 
@@ -261,7 +295,8 @@ class ScraperPatch(BaseModel):
 @router.get("/scraper")
 async def scraper_config(_: AuthUser = Depends(require_admin)) -> dict[str, Any]:
     rows = await service_select(get_client(), "scraper_config", {"select": "*", "order": "retailer.asc"})
-    return {"retailers": [r | {"running": r["retailer"] in _running_scrapes} for r in rows]}
+    return {"retailers": [r | {"running": r["retailer"] in _running_scrapes, "name": brand_name(r["retailer"])}
+                          for r in rows]}
 
 
 @router.patch("/scraper/{retailer}")

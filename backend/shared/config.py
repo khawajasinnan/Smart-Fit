@@ -47,7 +47,7 @@ class Settings(BaseSettings):
 
     # ── Gateway ──
     auth_required: bool = False
-    admin_emails: str = "admin@smartfit.pk"
+    admin_emails: str = "smartfit.pk1@gmail.com"
     max_body_bytes: int = 25_000_000
     proxy_timeout_seconds: float = 85.0
     rate_limit_chat_per_min: int = 20
@@ -93,6 +93,26 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field("", validation_alias=AliasChoices("GEMINI_API_KEY", "LLM_API_KEY"))
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = 55.0
+    # 2 Dec 2026 (the user's choice): NVIDIA's Nemotron Super VL answers the stylist chat first and Gemini
+    # takes over only when NVIDIA fails (down, limit, timeout). Thinking off: 2.6 s instead of 23 s per
+    # reply, same tags. NVIDIA_API_KEY lives in the root .env only, never in the app.
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_chat_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    nvidia_thinking: bool = False
+    nvidia_timeout_seconds: float = 45.0
+    # the same vision model looks at every finished try-on picture and warns about visible faults
+    nvidia_tryon_review: bool = True
+    nvidia_review_timeout_seconds: float = 30.0
+    # a picture the check finds faulty is drawn once more (another seed); the better one is shown
+    tryon_ai_retry: bool = True
+    # the hairstyle suggestions are picked by the same NVIDIA vision model, from the rules' order (2 Dec 2026)
+    hairstyle_ai_stylist: bool = True
+    # Qwen-Image-Edit-2511 draws the hairstyles (services/hairstyle/qwen_hair_app.py, one H100 per style);
+    # HairFast draws any it misses. Its cold start is ~110 s, so it gets most of the GPU time budget.
+    hairstyle_qwen: bool = True
+    hairstyle_qwen_app: str = "smartfit-qwenhair"
+    hairstyle_qwen_timeout_seconds: float = 250.0  # a cold start: ~110 s loading + drawing
 
     # ── CV analysis ──
     cv_allowed_image_hosts: str = ""  # comma-separated; the Supabase host is always allowed
@@ -118,25 +138,42 @@ class Settings(BaseSettings):
     tryon_backend: Literal["", "modal", "mock"] = ""
     tryon_modal_app: str = "smartfit-tryon"
     tryon_modal_class: str = "TryOn"
+    # The 3D turn of a finished try-on (services/tryon/spin3d.py, 2 Dec 2026): LHM on the GPU app
+    # services/tryon/spin360_app.py deployed as this name; follows TRYON_BACKEND (modal / mock / off).
+    spin3d_enabled: bool = True
+    # 2 Dec 2026: PSHuman (services/tryon/pshuman_app.py) replaced LHM ("smartfit-spin3d"): truer pose, shape and
+    # print all round, chosen by the user after a side-by-side test
+    spin3d_modal_app: str = "smartfit-pshuman"
     # Hairstyle previews (spec §23.27): "modal" = HairFastGAN on the GPU app in
     # services/hairstyle/modal_app.py (real hair transfer, the user's own hair
     # replaced); "" = the CPU 2D overlay only.
     hairstyle_backend: Literal["", "modal"] = ""
+    # 3 Dec 2026, the user: "use a simple api key for hairstyle ... don't use modal credits". Which engine
+    # draws the hairstyle previews: "auto" = LightX when LIGHTX_API_KEY is set (else the 2D overlay);
+    # "modal" = our own GPU apps (Qwen + HairFast, costs Modal credits); "overlay" = the 2D overlay only.
+    # 3 Dec 2026: "modal" (Qwen) by default again: the user's LightX key answered 403 (credits used up)
+    hairstyle_engine: Literal["auto", "lightx", "modal", "overlay"] = "modal"
+    lightx_api_key: str = ""
     hairstyle_modal_app: str = "smartfit-hairstyle"
     hairstyle_modal_class: str = "HairFast"
-    hairstyle_gpu_timeout_seconds: float = 150.0
+    # a cold GPU (the first request after a quiet spell) loads HairFast in ~2 min before drawing
+    # (24 Nov 2026: 150 s fell back to the 2D overlay on the first "Complete your look")
+    hairstyle_gpu_timeout_seconds: float = 330.0
     # Categories that use the DressCode LoRA adapter (spec §23.20); the rest use the base model.
     tryon_lora_categories: str = "upper,lower,dress"
     tryon_lora_version: str = "dresscode-v1"
-    tryon_steps: int = 30
+    # 25 Nov 2026: 40 (was 30): finer collars and folds, a gharara's knee gathers came out; about +10 s
+    tryon_steps: int = 40
     tryon_seed: int = 42
-    tryon_seconds_per_view: int = 30  # shown to the user as the estimate (measured 13 Nov: ~21 s per side on an A10G, plus transfer)
+    tryon_seconds_per_view: int = (
+        30  # shown to the user as the estimate (measured 13 Nov: ~21 s per side on an A10G, plus transfer)
+    )
     tryon_mock_delay_seconds: float = 4.0
     tryon_job_ttl_seconds: int = 7200
     rate_limit_tryon_per_min: int = 4
 
     # ── Scraper ──
-    scraper_user_agent: str = "SmartFitFYP/1.0 (academic project; contact: admin@smartfit.pk)"
+    scraper_user_agent: str = "SmartFitFYP/1.0 (academic project)"
     scraper_rate_limit_seconds: float = 2.0
     catalog_max_products: int = 600  # per brand per refresh: its newest in-stock adult clothing
     # Scheduled catalog refresh in the scraper service (0 = off; tests set 0).
@@ -157,16 +194,27 @@ class Settings(BaseSettings):
     catalog_store: Literal["auto", "supabase", "snapshot"] = "auto"
     # Local catalog snapshot, used when Supabase service access isn't configured.
     catalog_snapshot_path: str = str(Path(__file__).resolve().parents[1] / "data" / "catalog.jsonl")
+    # 2 Dec 2026: the recommendation service's last good catalog on disk, read at start-up so a request
+    # that arrives while the 29k-product catalog is still loading is answered from it (Home showed
+    # "0 products" after every restart). Empty = off (tests).
+    catalog_warm_cache_path: str = str(Path(__file__).resolve().parents[1] / "data" / "catalog_warm.json.gz")
     embedding_cache_path: str = str(
         Path(__file__).resolve().parents[1] / "services" / "recommendation" / "cache" / "embeddings.parquet"
     )
     fashionclip_model: str = "hf-hub:Marqo/marqo-fashionCLIP"
     # Load FashionCLIP + sync the catalog index at start-up (off in tests).
     fashionclip_autoload: bool = True
-    # Brands whose product images FashionCLIP embeds (comma-separated keys; empty = all).
-    # Embedding is CPU-heavy, so it stays on the original brands; the chat's
-    # keyword search covers the whole catalog.
-    fashionclip_retailers: str = "outfitters,breakout"
+    # Compare FashionCLIP ordering after app results are sent; never changes the live ranking.
+    fashionclip_app_shadow_enabled: bool = True
+    # Brands whose product images FashionCLIP embeds (comma-separated keys; empty = all). 1 Dec 2026: all
+    # (scripts/index_catalog_images.py did the first ~29k pictures; a sync then only adds new ones).
+    fashionclip_retailers: str = ""
+    # How much FashionCLIP's picture match counts in the app's ranking (services/recommendation/
+    # visual_match.py): 0 = off (the learned models alone), 1 = pictures alone.
+    fashionclip_ranking_weight: float = 0.3
+    # The contact email on the public /privacy and /data-deletion pages (gateway/routers/legal_router.py);
+    # empty = no contact line.
+    support_email: str = ""
     recommend_top_n: int = 10
 
     @field_validator("debug", mode="before")

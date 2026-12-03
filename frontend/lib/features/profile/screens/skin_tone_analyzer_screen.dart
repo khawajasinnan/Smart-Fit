@@ -318,7 +318,7 @@ class _SkinToneAnalyzerScreenState extends ConsumerState<SkinToneAnalyzerScreen>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.auto_awesome_rounded, size: 16, color: context.cs.primary),
+                  Icon(Icons.check_rounded, size: 16, color: context.cs.primary),
                   const SizedBox(width: AppSpace.xs),
                   Expanded(child: Text(idea, style: context.tt.bodyMedium)),
                 ],

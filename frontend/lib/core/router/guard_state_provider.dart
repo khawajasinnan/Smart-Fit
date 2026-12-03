@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
 import 'package:smartfit/core/constants/env.dart';
 import 'package:smartfit/core/router/guards.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
@@ -33,6 +34,8 @@ final guardStateProvider = Provider<GuardState>((ref) {
   }
 
   final profileAsync = ref.watch(profileNotifierProvider(user.id));
+  // the stylist character follows the profile's gender (Aiza for women, Zeno otherwise; 25 Nov 2026)
+  if (profileAsync.hasValue) StylistChoice.setGender(profileAsync.value?.gender);
   final ProfileStatus profile;
   if (profileAsync.hasValue) {
     profile = (profileAsync.value?.isProfileComplete ?? false) ? ProfileStatus.complete : ProfileStatus.incomplete;

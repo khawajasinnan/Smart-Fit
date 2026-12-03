@@ -18,7 +18,9 @@ from shared.catalog_store import delete_product, get_product, load_products, sav
 from shared.schemas.catalog import ScrapedProduct
 from shared.schemas.errors import AppError
 from services.scraper.catalog_service import notify_recommendation
+from shared.feed_brands import brand_name
 from services.scraper.manual_import import RETAILER_HOSTS, parse_manual_csv, product_from_fields
+from services.scraper.product_import import parse_product_csv
 
 router = APIRouter(prefix="/catalog", tags=["catalog admin"])
 
@@ -40,7 +42,7 @@ class ProductFields(BaseModel):
 
 
 class NewProduct(ProductFields):
-    retailer: Literal["outfitters", "breakout"]
+    retailer: str  # any store the catalog knows (product_from_fields checks it and its web address)
     product_url: str
 
 
@@ -106,7 +108,9 @@ async def list_products(
     start = (page - 1) * page_size
     return {"items": [_summary(p) for p in hits[start:start + page_size]], "total": len(hits),
             "page": page, "page_size": page_size,
-            "by_retailer": {r: sum(1 for p in products if p.retailer == r) for r in RETAILER_HOSTS}}
+            "by_retailer": {r: sum(1 for p in products if p.retailer == r) for r in RETAILER_HOSTS},
+            # every store's display name, for the admin panel's filter and Add product (1 Dec 2026)
+            "retailer_names": {r: brand_name(r) for r in RETAILER_HOSTS}}
 
 
 @router.post("/products", status_code=201)
@@ -148,6 +152,26 @@ async def remove_product(product_id: str, background: BackgroundTasks) -> dict:
             raise AppError(404, "NOT_FOUND", "That product isn't in the catalog.")
     background.add_task(_resync)
     return {"deleted": product_id}
+
+
+class ProductCsvImport(BaseModel):
+    csv_text: str = Field(max_length=5_000_000)
+    dry_run: bool = Field(False, description="Check every row and report, store nothing")
+
+
+@router.post("/import-products")
+async def import_products(body: ProductCsvImport, background: BackgroundTasks) -> dict:
+    """Products from any store, from the general template (product_import.py, 24 Nov 2026): every row
+    checked; valid ones stored (new or updating the same product), the rest reported by row."""
+    report = parse_product_csv(body.csv_text)
+    async with httpx.AsyncClient() as client:
+        existing = {p.product_id for p in await load_products(client)}
+        stored_in = None
+        if report.products and not body.dry_run:
+            stored_in = await save_products(client, report.products)
+    if stored_in:
+        background.add_task(_resync)
+    return {**report.summary(existing), "stored_in": stored_in, "dry_run": body.dry_run}
 
 
 @router.post("/import-csv")

@@ -22,7 +22,7 @@ class SectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (eyebrow != null) ...[
-                Text(eyebrow!.toUpperCase(), style: context.tt.labelSmall?.copyWith(color: context.sf.accentText)),
+                Text(eyebrow!, style: context.tt.labelSmall?.copyWith(color: context.sf.accentText)),
                 const SizedBox(height: AppSpace.xxs),
               ],
               Text(title, style: context.tt.headlineSmall),

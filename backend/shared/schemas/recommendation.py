@@ -44,6 +44,8 @@ class TasteProfile(BaseModel):
     style_lean: Literal["eastern", "western"] | None = None
     price_point: int | None = Field(None, gt=0)
     excluded_product_ids: list[str] = Field(default_factory=list, max_length=500)
+    # the products the user loved, newest first: FashionCLIP ranks look-alikes higher (1 Dec 2026)
+    liked_product_ids: list[str] = Field(default_factory=list, max_length=20)
 
 
 class ScrapeRecommendRequest(BaseModel):
@@ -54,6 +56,10 @@ class ScrapeRecommendRequest(BaseModel):
     dynamic_prefs: dict = Field(default_factory=dict)
     max_products: int = 12
     taste: TasteProfile | None = None
+    # 24 Nov 2026: products the app showed recently (Home's "Trending for you", earlier answers in
+    # this chat): shown again only when nothing new is left; `rotation` varies the browse picks
+    exclude_ids: list[str] = Field(default_factory=list, max_length=300)
+    rotation: int = Field(0, ge=0, le=1_000_000)
 
 
 class ExplanationFactor(BaseModel):
@@ -93,6 +99,9 @@ class ProductRecommendation(BaseModel):
     ranker_score: float | None = Field(None, description="LightGBM, calibrated to 0..1")
     validator_score: float | None = Field(None, description="Random Forest P(good match), 0..1")
     validated: bool | None = Field(None, description="False: the validator disagreed and it was pulled down")
+    visual_score: float | None = Field(
+        None, description="FashionCLIP: how well the picture matches the request (and past loves), as a 0..1 rank "
+                          "among the candidates; None = no picture vector (1 Dec 2026)")
     explanation: list[ExplanationFactor] = Field(default_factory=list)
     suitability: dict[str, int | None] = Field(
         default_factory=dict, description="0..100 per aspect: skin_tone, colours, size, body_shape, occasion, budget")
@@ -104,6 +113,8 @@ class ScrapeRecommendResponse(BaseModel):
     brands_searched: list[str]
     message: str = ""
     stylist_message: str | None = None
+    # the catalog is still loading after a restart: nothing was searched, the app tries again shortly
+    catalog_loading: bool = False
 
 
 # ── Spec §7.5 contract: POST /recommend (FashionCLIP over the catalog) ──────

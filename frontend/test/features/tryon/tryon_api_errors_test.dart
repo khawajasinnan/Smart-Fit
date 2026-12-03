@@ -53,4 +53,25 @@ void main() {
     expect((error as TryOnUnavailableFailure).reason, 'size_sold_out');
     expect(error.message, 'Reason from the server.');
   });
+
+  test('a try-on rating sends stars, problems and the consent, and says if the photos were kept', () async {
+    final adapter = FakeDioAdapter((_) => {'stored': true, 'training_saved': true});
+    final api = TryOnApiService(fakeDio(adapter));
+    final kept = await api.rate('job1', rating: 2, problems: ['background', 'face'], comment: '  edges  ',
+        consent: true, productId: 'outfitters:tee');
+    expect(kept, isTrue);
+    final req = adapter.requests.single;
+    expect(req.method, 'POST');
+    expect(req.path, endsWith('/tryon/job1/feedback'));
+    expect(req.data, {
+      'rating': 2,
+      'problems': ['background', 'face'],
+      'comment': 'edges',
+      'consent': true,
+      'product_id': 'outfitters:tee',
+    });
+    final noComment = FakeDioAdapter((_) => {'stored': true, 'training_saved': false});
+    expect(await TryOnApiService(fakeDio(noComment)).rate('j', rating: 5), isFalse);
+    expect((noComment.requests.single.data as Map).containsKey('comment'), isFalse);
+  });
 }

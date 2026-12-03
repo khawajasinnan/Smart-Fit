@@ -52,6 +52,16 @@ FEED_BRANDS: tuple[FeedBrand, ...] = (
     FeedBrand("engine", "Engine", "https://engine.com.pk", "both"),
     FeedBrand("furor", "Furor", "https://furorjeans.com", "both"),
     FeedBrand("rastah", "Rastah", "https://rastah.co", "both"),
+    # 29 Nov 2026: activewear, innerwear and nightwear (joggers, leggings, tracksuits, men's vests,
+    # bras, underwear) that the fashion brands above barely sell. Checked from the cloud runner the
+    # same day (robots.txt allows the feed, page 1 = 138-250 products each).
+    FeedBrand("irongear", "Irongear", "https://theirongear.com", "both"),
+    FeedBrand("bandana", "Bandana", "https://bandana.pk", "both"),
+    FeedBrand("alay", "Alay", "https://www.alay.co", "both"),
+    FeedBrand("one-degree", "One Degree", "https://onedegree.com.pk", "both"),
+    FeedBrand("bodybrics", "Bodybrics", "https://www.bodybrics.com", "both"),
+    FeedBrand("eminent", "Eminent", "https://eminent.pk", "both"),
+    FeedBrand("mtj", "MTJ (Tariq Jamil)", "https://mtjonline.com", "both"),
     # ── men ──
     FeedBrand("muraqsh-man", "Muraqsh Man", "https://www.muraqshman.com", "men"),
     FeedBrand("kurta-corner", "Kurta Corner", "https://kurtacorner.com", "men"),
@@ -63,6 +73,7 @@ FEED_BRANDS: tuple[FeedBrand, ...] = (
     FeedBrand("shahzeb-saeed", "Shahzeb Saeed", "https://shahzebsaeed.com", "men"),
     FeedBrand("amir-adnan", "Amir Adnan", "https://amiradnan.com", "men"),
     FeedBrand("monark", "Monark", "https://monark.com.pk", "men"),
+    FeedBrand("darczila", "Darc Zila", "https://darczila.com", "men"),
     # ── women ──
     FeedBrand("sana-safinaz", "Sana Safinaz", "https://www.sanasafinaz.com", "women"),
     FeedBrand("generation", "Generation", "https://generation.com.pk", "women"),
@@ -103,6 +114,7 @@ FEED_BRANDS: tuple[FeedBrand, ...] = (
     FeedBrand("taana-baana", "Taana Baana", "https://taanabaana.pk", "women"),
     FeedBrand("zubaidas", "Zubaidas", "https://zubaidas.com", "women"),
     FeedBrand("kross-kulture", "Kross Kulture", "https://krosskulture.com", "women"),
+    FeedBrand("sajiero", "Sajiero", "https://www.sajiero.com", "women"),  # bras, underwear, nightwear (18+ rule applies)
 )
 
 BY_KEY: dict[str, FeedBrand] = {b.key: b for b in FEED_BRANDS}

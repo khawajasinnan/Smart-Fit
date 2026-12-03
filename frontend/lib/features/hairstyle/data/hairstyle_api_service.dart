@@ -42,6 +42,10 @@ class HairstyleApiService {
     String? occasion,
     String? hairTexture,
     String? outfit,
+    bool fullBody = false,
+    List<String>? styleIds,
+    String? skinTone,
+    String? skinUndertone,
   }) async {
     final outfitText = outfit == null || outfit.trim().isEmpty
         ? null
@@ -57,11 +61,35 @@ class HairstyleApiService {
           'hair_texture': ?hairTexture,
           // SFR-029: the chosen outfit's name and type steer the suggestions
           'outfit': ?outfitText,
+          // the try-on's whole-body picture: the previews are that picture with new hair (24 Nov 2026)
+          if (fullBody) 'full_body': true,
+          // styles picked in the gallery: exactly these are drawn (2 Dec 2026)
+          if (styleIds != null && styleIds.isNotEmpty) 'style_ids': styleIds,
+          // the profile's skin, for the hair-colour tip (3 Dec 2026)
+          'skin_tone': ?skinTone,
+          'skin_undertone': ?skinUndertone,
         },
         // the AI previews are made on a GPU: the first request after a quiet spell can take a minute or two
-        options: Options(sendTimeout: const Duration(seconds: 30), receiveTimeout: const Duration(seconds: 200)),
+        options: Options(sendTimeout: const Duration(seconds: 30), receiveTimeout: const Duration(seconds: 400)),
       );
       return HairstyleResult.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      throw Failure.fromDio(e);
+    }
+  }
+}
+
+extension HairstyleGallery on HairstyleApiService {
+  /// The preset gallery for [gender] ("male" / "female"; null: both).
+  Future<List<CatalogStyle>> catalog({String? gender}) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.hairstyleCatalogPath,
+        queryParameters: {'gender': ?gender},
+        options: Options(receiveTimeout: const Duration(seconds: 30)),
+      );
+      final list = (res.data?['styles'] as List<dynamic>?) ?? const [];
+      return [for (final s in list) CatalogStyle.fromJson(s as Map<String, dynamic>)];
     } on DioException catch (e) {
       throw Failure.fromDio(e);
     }

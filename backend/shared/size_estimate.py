@@ -144,3 +144,26 @@ def size_kind(label: str) -> str:
     if FABRIC_RE.search(text):
         return "fabric"
     return "letter" if letter_sizes(label) else "other"
+
+
+def standard_size(gender: str | None, usual_size: str | None = None, chest: float | None = None,
+                  waist: float | None = None, hip: float | None = None, height: float | None = None,
+                  weight: float | None = None) -> str | None:
+    """The user's standard letter size, worked out the SAME way everywhere: recommendations,
+    try-on and the size check (22 Nov 2026: Home recommended a suit whose size the try-on then
+    called sold out, because the try-on ignored the size the user buys and read their gender
+    differently). The size they say they buy, else the one their measurements give (largest of
+    chest, waist and hip, else BMI); None with neither. A usual size covering two letters
+    ("S-M") counts as the larger."""
+    from shared.brands import normalize_gender
+
+    letters = letter_sizes(usual_size or "")
+    if letters:
+        return max(letters, key=LETTER_ORDER.index)
+    has_body = any(v and v > 0 for v in (chest, waist, hip))
+    if not (has_body or (height and weight)):
+        return None
+    table = "female" if normalize_gender(gender) == "female" else "male"
+    label, source = estimate_size({}, table, chest or None, height, weight,
+                                  profile_waist=waist or None, profile_hip=hip or None)
+    return None if source == "default_fallback" else label

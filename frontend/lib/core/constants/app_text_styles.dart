@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// SmartFit Design System — Typography Scale
-/// Headlines: Space Grotesk | Body: Inter
-/// All values from design.md Section 2.
+/// SmartFit typography, neo-brutalism (30 Nov 2026): heavy Space Grotesk for headings and text, Space
+/// Mono for labels, tags and the tagline ("Dress Smart. Feel Amazing."), like the reference picture.
 class AppTextStyles {
   AppTextStyles._();
 
   // ─── Font Families ───
   static const String headlineFont = 'SpaceGrotesk';
-  static const String bodyFont = 'Inter';
+  static const String bodyFont = 'SpaceGrotesk';
+  static const String monoFont = 'SpaceMono';
 
   // ─── Display ───
   /// 48px — Screen titles, hero headlines, onboarding titles
@@ -25,7 +25,8 @@ class AppTextStyles {
   static const TextStyle headlineLg = TextStyle(
     fontFamily: headlineFont,
     fontSize: 32,
-    fontWeight: FontWeight.w600, // design.md says 600, was 700
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.8,
     height: 1.2,
   );
 
@@ -50,27 +51,28 @@ class AppTextStyles {
     fontFamily: headlineFont,
     fontSize: 28,
     fontWeight: FontWeight.w700,
-    height: 1.1,
-    color: Color(0xFF3B82F6), // Vibrant blue as requested
+    height: 1.15,
+    letterSpacing: -0.6,
+    color: Color(0xFF17131F),
   );
 
   // ─── Title ───
   static const TextStyle titleLg = TextStyle(
-    fontFamily: headlineFont,
+    fontFamily: bodyFont,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
   );
 
   static const TextStyle titleMd = TextStyle(
-    fontFamily: headlineFont,
+    fontFamily: bodyFont,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     height: 1.4,
   );
 
   static const TextStyle titleSm = TextStyle(
-    fontFamily: headlineFont,
+    fontFamily: bodyFont,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -110,42 +112,42 @@ class AppTextStyles {
   );
 
   static const TextStyle labelMd = TextStyle(
-    fontFamily: bodyFont,
+    fontFamily: monoFont,
     fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.0,
-    letterSpacing: 1.2,
+    letterSpacing: 0,
   );
 
   static const TextStyle labelSm = TextStyle(
-    fontFamily: bodyFont,
+    fontFamily: monoFont,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     height: 1.0,
-    letterSpacing: 1.1,
+    letterSpacing: 0,
   );
 
   /// 12px — ALL-CAPS chip labels, nav labels, field labels
   /// 0.1em letter-spacing = 1.2px at 12px
   static const TextStyle labelCaps = TextStyle(
-    fontFamily: bodyFont,
+    fontFamily: monoFont,
     fontSize: 12,
     fontWeight: FontWeight.w700,
     height: 1.0,
-    letterSpacing: 1.2, // 0.1em
+    letterSpacing: 0, // 0.1em
   );
 
   // ─── Button Text ───
   static const TextStyle buttonLg = TextStyle(
-    fontFamily: headlineFont,
+    fontFamily: bodyFont,
     fontSize: 16,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     height: 1.0,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   );
 
   static const TextStyle buttonMd = TextStyle(
-    fontFamily: headlineFont,
+    fontFamily: bodyFont,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.0,

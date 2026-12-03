@@ -85,7 +85,7 @@ def test_system_prompt_is_intact():
     assert "[SMARTFIT_SEARCH: {" in SYSTEM_PROMPT
     assert "Keep your conversational text to 1-2 sentences before the trigger\n" in SYSTEM_PROMPT
     assert "[MOOD: one of happy, excited, sassy, confused, sad, thinking, love, surprised, proud, wink, eyeroll, shrug, clap, dance, hairflip, cool, vogue, snap, strut, kiss, selfie, spin, facepalm, thumbsup, nod, headshake, bow, point, laugh, yawn, measure]" in SYSTEM_PROMPT
-    assert "Your name is Zayn" in SYSTEM_PROMPT and "karti hoon" not in SYSTEM_PROMPT
+    assert "Your name is Zeno" in SYSTEM_PROMPT and "karti hoon" not in SYSTEM_PROMPT
 
 
 # ── Mascot mood tag ─────────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ def test_chat_endpoint_returns_the_screen(monkeypatch):
     monkeypatch.setattr(chat_main, "generate_reply", fake_reply)
     with TestClient(chat_main.app) as c:
         help_ = c.post("/chat", json={"message": "I can't find the virtual try-on"}).json()
-        shop = c.post("/chat", json={"message": "kurta for eid"}).json()
+        shop = c.post("/chat", json={"message": "kurta for eid, budget 5000"}).json()
         hello = c.post("/chat", json={"message": "hi"}).json()
     assert help_["open"] == "tryon" and help_["reply"] == '1. Tap the "Try-On" tab at the bottom.'
     assert shop["open"] is None and shop["search"] == {"garment": "kurta"} and "SMARTFIT" not in shop["reply"]
@@ -207,3 +207,59 @@ def test_a_cut_off_reply_still_returns_its_text():
     data = {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": [{"text": "Partial answer"}]}}],
             "usageMetadata": {"thoughtsTokenCount": 1100, "candidatesTokenCount": 90}}
     assert extract_text(data) == "Partial answer"
+
+
+def test_the_stylist_speaks_as_the_character_on_screen():
+    """25 Nov 2026: Zeno (genie boy, men) or Aiza (girl, women); the app says which one is shown."""
+    from services.chat_orchestrator.system_prompt import system_prompt_for
+    from shared.schemas.chat import ChatRequest
+
+    zayn, aiza = system_prompt_for("zayn"), system_prompt_for("aiza")
+    assert zayn == SYSTEM_PROMPT and system_prompt_for(None) == SYSTEM_PROMPT
+    assert "Your name is Aiza" in aiza and "Your name is Zeno" not in aiza
+    assert "karti hoon" in aiza and "find karta hoon" not in aiza and "you, Aiza" in aiza
+    assert "[MOOD: one of happy" in aiza and "[SMARTFIT_SEARCH: {" in aiza  # the rules stay the same
+    assert ChatRequest(message="hi").stylist == "zayn" and ChatRequest(message="hi", stylist="aiza").stylist == "aiza"
+
+
+def test_zeno_was_zayn_and_the_occasion_is_remembered():
+    """30 Nov 2026: Zayn is now Zeno (Aiza never says she was Zayn); the app saves one occasion per
+    chat and asks the user itself before changing it."""
+    from services.chat_orchestrator.system_prompt import system_prompt_for
+
+    zeno, aiza = system_prompt_for("zayn"), system_prompt_for("aiza")
+    assert "Your name is Zeno" in zeno and "now called Zeno" in zeno
+    assert "Zayn" not in aiza and "Your name is Aiza" in aiza
+    for prompt in (zeno, aiza):
+        assert "OCCASION FOR THIS CHAT" in prompt and "Never switch to a different occasion" in prompt
+
+
+# ── The budget comes first (2 Dec 2026, the user: "budgeting bhi puche chat mai") ─────────────────
+
+from services.chat_orchestrator.main import budget_given  # noqa: E402
+
+
+def test_no_search_until_the_user_gives_a_budget(monkeypatch):
+    async def fake_reply(_client, _req):
+        return '[MOOD: excited] Eid ke liye kurta! [SMARTFIT_SEARCH: {"garment": "kurta", "budget_max": null}]'
+
+    monkeypatch.setattr(chat_main, "generate_reply", fake_reply)
+    with TestClient(chat_main.app) as c:
+        held = c.post("/chat", json={"message": "eid ke liye kurta chahiye"}).json()
+        answered = c.post("/chat", json={"message": "5000 tak", "history": [
+            {"role": "user", "text": "eid ke liye kurta chahiye"},
+            {"role": "model", "text": "Budget kitna hai? PKR mein bata do"}]}).json()
+        no_limit = c.post("/chat", json={"message": "koi limit nahi"}).json()
+    assert held["search"] is None and "Budget kitna hai" in held["reply"] and held["open"] is None
+    assert answered["search"] == {"garment": "kurta", "budget_max": None}  # the app's search reads "5000 tak"
+    assert no_limit["search"] is not None
+
+
+def test_what_counts_as_a_budget_answer():
+    yes = ["under 5000", "Rs 3000", "10k", "5000", "koi limit nahi", "any budget", "budget nahi hai",
+           "no limit", "kitna bhi ho", "I need an outfit for a party, any budget. Please show me options."]
+    no = ["eid ke liye kurta chahiye", "white kurta 3XL mein", "size 32", "175 cm", "3pc suit"]
+    for text in yes:
+        assert budget_given(ChatRequest(message=text)), text
+    for text in no:
+        assert not budget_given(ChatRequest(message=text)), text

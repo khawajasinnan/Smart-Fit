@@ -51,6 +51,19 @@ const Map<String, BodyProportions> menBodyShapes = {
 Map<String, BodyProportions> bodyShapesFor(String? gender) =>
     (gender ?? '').toLowerCase() == 'female' ? womenBodyShapes : menBodyShapes;
 
+/// The body analysis's shape (Hourglass / Pear / Apple / Rectangle / Inverted Triangle) as a
+/// label of this gender's list (1 Dec 2026, the profile photo fills the body shape).
+String shapeForGender(String analysisShape, String? gender) {
+  final female = (gender ?? '').toLowerCase() == 'female';
+  return switch (analysisShape.toLowerCase()) {
+    'hourglass' => female ? 'Hourglass' : 'Trapezoid',
+    'pear' || 'triangle' => female ? 'Pear' : 'Triangle',
+    'apple' || 'oval' => female ? 'Apple' : 'Oval',
+    'inverted triangle' => 'Inverted triangle',
+    _ => 'Rectangle',
+  };
+}
+
 /// Proportions for any stored label: the new shapes, or a body type saved before 21 Nov 2026.
 BodyProportions? proportionsFor(String? label) =>
     womenBodyShapes[label] ?? menBodyShapes[label] ?? bodyTypeProportions[label];

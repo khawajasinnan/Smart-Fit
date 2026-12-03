@@ -15,34 +15,34 @@ import 'package:smartfit/features/recommendation/providers/loved_fits_provider.d
 import 'package:smartfit/features/recommendation/providers/taste_feedback_provider.dart';
 import 'package:smartfit/features/recommendation/taste_profile.dart';
 
-/// iOS button sets for Zayn's notifications (registered before init).
+/// iOS button sets for Zeno's notifications (registered before init).
 List<(String, List<(String, String)>)> zaynDarwinCategories() => [
-  (feedbackCategory, const [(loveActionId, 'Love it 😍'), (nopeActionId, 'Nope 🙅')]),
+  (feedbackCategory, const [(loveActionId, 'Love it'), (nopeActionId, 'Nope')]),
   for (final q in tasteQuizzes) (quizCategory(q.id), [(q.a.$1, q.a.$2), (q.b.$1, q.b.$2)]),
 ];
 
-/// What Zayn says when the app opens from a notification answer.
+/// What Zeno says when the app opens from a notification answer.
 @visibleForTesting
 ({ZaynMood mood, String quip})? zaynReactionTo(Map<String, dynamic> data, String? actionId) {
   switch (data['t']) {
     case 'feedback':
       final brand = (data['p'] is Map ? '${(data['p'] as Map)['brand'] ?? ''}' : '').trim();
       if (actionId == loveActionId) {
-        return (mood: ZaynMood.love, quip: 'Noted! More like that ${brand.isEmpty ? 'look' : '$brand piece'} coming your way 💜');
+        return (mood: ZaynMood.love, quip: 'Noted! More like that ${brand.isEmpty ? 'look' : '$brand piece'} coming your way');
       }
       if (actionId == nopeActionId) {
-        return (mood: ZaynMood.sassy, quip: 'Okay okay, no more of that. Zayn never forgets 🙅');
+        return (mood: ZaynMood.sassy, quip: 'Okay okay, no more of that. Zeno never forgets');
       }
       return (mood: ZaynMood.thinking, quip: "Tell me what you're in the mood for and I'll find something even better.");
     case 'quiz':
       final quiz = quizById('${data['q']}');
       if (quiz == null) return null;
       if (actionId == quiz.a.$1 || actionId == quiz.b.$1) {
-        return (mood: ZaynMood.happy, quip: '${quiz.labelFor(actionId!)}? Noted, bestie! Your picks just got smarter ✨');
+        return (mood: ZaynMood.happy, quip: '${quiz.labelFor(actionId!)}? Noted, bestie! Your picks just got smarter');
       }
       return (mood: ZaynMood.surprised, quip: quiz.question);
     case 'roast':
-      return (mood: ZaynMood.eyeroll, quip: "Okay okay, I roasted you. Now let me fix that fit 😏");
+      return (mood: ZaynMood.eyeroll, quip: "Okay okay, I roasted you. Now let me fix that fit");
     case 'chill':
       return (mood: ZaynMood.cool, quip: "Chill mode. Tell me tomorrow's plan and I'll sort the fit.");
     default:
@@ -50,7 +50,7 @@ List<(String, List<(String, String)>)> zaynDarwinCategories() => [
   }
 }
 
-/// Keeps Zayn's week of notifications up to date and turns notification
+/// Keeps Zeno's week of notifications up to date and turns notification
 /// answers into feedback (spec §23.15).
 class ZaynNotifications {
   ZaynNotifications(this._ref);
@@ -80,6 +80,10 @@ class ZaynNotifications {
       final notif = _ref.read(notificationNotifierProvider);
       final userId = _ref.read(currentUserProvider)?.id;
       await _service.init();
+      if (userId != null && notif.isEnabled) {
+        // signed in with notifications on: make sure Android lets them through (3 Dec 2026)
+        await _ref.read(notificationNotifierProvider.notifier).ensurePermission();
+      }
       if (!notif.isEnabled || !notif.funEnabled || userId == null) {
         await _service.cancelBlock(zaynPlanFirstId, zaynPlanLastId);
         return;
@@ -117,7 +121,7 @@ class ZaynNotifications {
     }
   }
 
-  /// A Zayn notification was tapped ([actionId] null) or a button pressed.
+  /// A Zeno notification was tapped ([actionId] null) or a button pressed.
   Future<void> handle(String payload, String? actionId, void Function(String route) go) async {
     Map<String, dynamic> data;
     try {

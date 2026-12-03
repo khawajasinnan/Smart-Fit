@@ -22,9 +22,15 @@ Future<void> _pumpRegister(WidgetTester tester, FakeAuthRepository repo) async {
   final router = GoRouter(
     routes: [
       GoRoute(path: RoutePaths.splash, builder: (_, _) => stub('welcome')),
-      GoRoute(path: RoutePaths.register, builder: (_, _) => const RegisterScreen()),
+      GoRoute(
+        path: RoutePaths.register,
+        builder: (_, _) => const RegisterScreen(),
+      ),
       GoRoute(path: RoutePaths.login, builder: (_, _) => stub('login')),
-      GoRoute(path: RoutePaths.profileSetup, builder: (_, _) => stub('profile-setup')),
+      GoRoute(
+        path: RoutePaths.profileSetup,
+        builder: (_, _) => stub('profile-setup'),
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -51,7 +57,11 @@ Finder _field(int i) => find.byType(TextFormField).at(i);
 
 /// Fills every field; [dobYearsAgo] picks a birthday that many years ago
 /// through the date picker's text-input mode.
-Future<void> _fillForm(WidgetTester tester, {int dobYearsAgo = 20, String password = 'Secret#123'}) async {
+Future<void> _fillForm(
+  WidgetTester tester, {
+  int dobYearsAgo = 20,
+  String password = 'Secret#123',
+}) async {
   await tester.enterText(_field(0), 'Sara Khan');
   await tester.enterText(_field(1), 'sara_k');
   await tester.enterText(_field(2), 'Sara@Example.com');
@@ -64,7 +74,10 @@ Future<void> _fillForm(WidgetTester tester, {int dobYearsAgo = 20, String passwo
   await tester.tap(find.byTooltip('Switch to input'));
   await tester.pumpAndSettle();
   final mm = dob.month.toString().padLeft(2, '0');
-  await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)), '$mm/01/${dob.year}');
+  await tester.enterText(
+    find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+    '$mm/01/${dob.year}',
+  );
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
 
@@ -80,16 +93,32 @@ Future<void> _submit(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('empty form shows every required-field error, including date of birth', (tester) async {
-    final repo = FakeAuthRepository();
-    await _pumpRegister(tester, repo);
-    await _submit(tester);
-    expect(find.text(AppStrings.nameRequired), findsOneWidget);
-    expect(find.text('Username is required'), findsOneWidget);
-    expect(find.text(AppStrings.emailRequired), findsOneWidget);
-    expect(find.text(AppStrings.dobRequired), findsOneWidget);
-    expect(repo.calls, isEmpty);
-  });
+  testWidgets(
+    'shows one decorative character alongside the registration fields',
+    (tester) async {
+      await _pumpRegister(tester, FakeAuthRepository());
+      final mascot = find.byKey(const ValueKey('auth-form-mascot'));
+      expect(mascot, findsOneWidget);
+      expect(
+        find.ancestor(of: mascot, matching: find.byType(Form)),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'empty form shows every required-field error, including date of birth',
+    (tester) async {
+      final repo = FakeAuthRepository();
+      await _pumpRegister(tester, repo);
+      await _submit(tester);
+      expect(find.text(AppStrings.nameRequired), findsOneWidget);
+      expect(find.text('Username is required'), findsOneWidget);
+      expect(find.text(AppStrings.emailRequired), findsOneWidget);
+      expect(find.text(AppStrings.dobRequired), findsOneWidget);
+      expect(repo.calls, isEmpty);
+    },
+  );
 
   testWidgets('under-15 date of birth is rejected (SFR-001)', (tester) async {
     final repo = FakeAuthRepository();
@@ -100,16 +129,24 @@ void main() {
     expect(repo.calls, isEmpty);
   });
 
-  testWidgets('already-registered email shows an inline error and stays on the form', (tester) async {
-    final repo = FakeAuthRepository(emailTaken: true);
-    await _pumpRegister(tester, repo);
-    await _fillForm(tester);
-    await _submit(tester);
-    expect(find.text('This email is already registered. Please login instead.'), findsOneWidget);
-    expect(find.byType(OtpCodeField), findsNothing);
-  });
+  testWidgets(
+    'already-registered email shows an inline error and stays on the form',
+    (tester) async {
+      final repo = FakeAuthRepository(emailTaken: true);
+      await _pumpRegister(tester, repo);
+      await _fillForm(tester);
+      await _submit(tester);
+      expect(
+        find.text('This email is already registered. Please login instead.'),
+        findsOneWidget,
+      );
+      expect(find.byType(OtpCodeField), findsNothing);
+    },
+  );
 
-  testWidgets('sign-up → code step → verify goes to profile setup', (tester) async {
+  testWidgets('sign-up → code step → verify goes to profile setup', (
+    tester,
+  ) async {
     final repo = FakeAuthRepository();
     await _pumpRegister(tester, repo);
     await _fillForm(tester);
@@ -120,24 +157,47 @@ void main() {
     expect(find.textContaining('sara@example.com'), findsOneWidget);
 
     // Pasting the whole code works and submits by itself.
-    await tester.enterText(find.descendant(of: find.byType(OtpCodeField), matching: find.byType(TextField)), '123456');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(OtpCodeField),
+        matching: find.byType(TextField),
+      ),
+      '123456',
+    );
     await tester.pumpAndSettle();
     expect(repo.calls, contains('verify:sara@example.com:123456'));
     expect(find.text('stub:profile-setup'), findsOneWidget);
   });
 
-  testWidgets('wrong code shows an error and keeps the user on the code step', (tester) async {
-    final repo = FakeAuthRepository(verifyError: const AuthException('Token has expired or is invalid'));
+  testWidgets('wrong code shows an error and keeps the user on the code step', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      verifyError: const AuthException('Token has expired or is invalid'),
+    );
     await _pumpRegister(tester, repo);
     await _fillForm(tester);
     await _submit(tester);
-    await tester.enterText(find.descendant(of: find.byType(OtpCodeField), matching: find.byType(TextField)), '000000');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(OtpCodeField),
+        matching: find.byType(TextField),
+      ),
+      '000000',
+    );
     await tester.pumpAndSettle();
-    expect(find.text('That code is invalid or has expired. Please request a new one.'), findsOneWidget);
+    expect(
+      find.text(
+        'That code is invalid or has expired. Please request a new one.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Check your inbox'), findsOneWidget);
   });
 
-  testWidgets('resend waits out the 60 s cooldown, then restarts it', (tester) async {
+  testWidgets('resend waits out the 60 s cooldown, then restarts it', (
+    tester,
+  ) async {
     final repo = FakeAuthRepository();
     await _pumpRegister(tester, repo);
     await _fillForm(tester);
@@ -152,11 +212,16 @@ void main() {
     await tester.tap(find.text('Resend code'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('resend:sara@example.com'));
-    expect(find.text('A new code is on its way to sara@example.com.'), findsOneWidget);
+    expect(
+      find.text('A new code is on its way to sara@example.com.'),
+      findsOneWidget,
+    );
     expect(find.text('Resend code in 1:00'), findsOneWidget);
   });
 
-  testWidgets('back from the code step returns to the filled-in form', (tester) async {
+  testWidgets('back from the code step returns to the filled-in form', (
+    tester,
+  ) async {
     await _pumpRegister(tester, FakeAuthRepository());
     await _fillForm(tester);
     await _submit(tester);

@@ -71,6 +71,51 @@ def open_image(data: bytes, *, angle: str | None = None, min_side: int = MIN_SID
     return img
 
 
+# Photo quality (24 Nov 2026), measured at 1024 px on the longest side. Calibrated on the 134 real
+# evaluation photos (datasets/eval-phots, all usable): brightness 34..173, sharpness (90th percentile of
+# 64 px tiles' Laplacian variance, so a blurred background doesn't count) 24 at the least, median 1245.
+# Only a near-black or a smeared photo is refused; dim, soft or washed-out ones are tried on with a note.
+TOO_DARK, DARK = 25.0, 55.0  # mean brightness 0..255
+TOO_BLURRY, BLURRY = 10.0, 60.0
+WASHED_OUT = 0.45  # share of nearly white pixels
+
+
+def photo_quality(img: Image.Image) -> tuple[str | None, list[str]]:
+    """(refusal code or None, note codes): "TOO_DARK" / "TOO_BLURRY", and "photo_dark",
+    "photo_blurry", "photo_bright" for photos that work but less exactly."""
+    import numpy as np
+
+    small = img.convert("L")
+    small.thumbnail((1024, 1024))
+    g = np.asarray(small, dtype=np.float32)
+    if g.shape[0] < 3 or g.shape[1] < 3:
+        return None, []
+    lap = (g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:] - 4 * g[1:-1, 1:-1])
+    t = 64
+    tiles = [lap[y:y + t, x:x + t].var() for y in range(0, lap.shape[0] - t + 1, t)
+             for x in range(0, lap.shape[1] - t + 1, t)] or [lap.var()]
+    sharp = float(np.percentile(tiles, 90))
+    mean, bright_share = float(g.mean()), float((g > 250).mean())
+    if mean < TOO_DARK and float(np.percentile(g, 90)) < 60:
+        return "TOO_DARK", []
+    if sharp < TOO_BLURRY:
+        return "TOO_BLURRY", []
+    notes = []
+    if mean < DARK:
+        notes.append("photo_dark")
+    if sharp < BLURRY:
+        notes.append("photo_blurry")
+    if bright_share > WASHED_OUT:
+        notes.append("photo_bright")
+    return None, notes
+
+
+QUALITY_MESSAGES = {
+    "TOO_DARK": "Your {angle} photo is too dark to see you. Please take it again in better light.",
+    "TOO_BLURRY": "Your {angle} photo is too blurry. Please hold the phone still and take it again.",
+}
+
+
 def border_colour(img: Image.Image) -> tuple[int, int, int]:
     """Median colour of a thin frame around the image (the photo's backdrop)."""
     small = img.convert("RGB").resize((64, 64))
@@ -79,8 +124,18 @@ def border_colour(img: Image.Image) -> tuple[int, int, int]:
     return tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3))  # type: ignore[return-value]
 
 
-def frame_person(img: Image.Image) -> Image.Image:
-    """Person photo -> 768x1024 without cutting off the head or feet.
+FULL_MAX = (1536, 2048)  # the try-on result's size at most (21 Nov 2026: the person kept at full resolution)
+
+
+def full_size(img: Image.Image) -> tuple[int, int]:
+    """The 3:4 size the try-on result is composed at: the photo's own height, at most FULL_MAX."""
+    h = min(img.size[1], FULL_MAX[1])
+    h -= h % 4
+    return (h * 3 // 4, h)
+
+
+def frame_person(img: Image.Image, size: tuple[int, int] = SIZE) -> Image.Image:
+    """Person photo -> 768x1024 (or `size`, 3:4) without cutting off the head or feet.
 
     A taller-than-3:4 photo (e.g. a 9:16 phone shot) is padded at the sides
     with its own backdrop colour; a wider one is cropped at the sides (the
@@ -95,7 +150,7 @@ def frame_person(img: Image.Image) -> Image.Image:
         cw = round(h * 3 / 4)
         left = (w - cw) // 2
         img = img.crop((left, 0, left + cw, h))
-    return img.resize(SIZE, Image.LANCZOS)
+    return img.resize(size, Image.LANCZOS)
 
 
 def frame_garment(img: Image.Image) -> Image.Image:

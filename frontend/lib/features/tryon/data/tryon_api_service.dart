@@ -73,6 +73,28 @@ class TryOnApiService {
     }
   }
 
+  /// Starts the 3D turn of a finished try-on (2 Dec 2026); returns at once, then [poll3d].
+  Future<Spin3DJob> start3d(String jobId) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>('${ApiEndpoints.tryOnPath}/$jobId/spin3d');
+      return Spin3DJob.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  Future<Spin3DJob> poll3d(String jobId) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '${ApiEndpoints.tryOnPath}/$jobId/spin3d',
+        options: Options(receiveTimeout: const Duration(seconds: 70)),
+      );
+      return Spin3DJob.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
   /// Fresh signed URLs for saved try-on images (wardrobe).
   Future<Map<String, String>> sign(List<String> paths) async {
     if (paths.isEmpty) return const {};
@@ -80,6 +102,74 @@ class TryOnApiService {
       final res = await _dio.post<Map<String, dynamic>>(ApiEndpoints.tryOnSignPath, data: {'paths': paths});
       final urls = (res.data?['urls'] as Map?) ?? const {};
       return {for (final e in urls.entries) e.key.toString(): e.value.toString()};
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// The user's saved try-ons, newest first (29 Nov 2026).
+  Future<List<SavedTryOn>> listSaved() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('${ApiEndpoints.tryOnPath}/saved');
+      final items = (res.data?['items'] as List?) ?? const [];
+      return [for (final i in items) if (i is Map) SavedTryOn.fromJson(Map<String, dynamic>.from(i))];
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// Keeps a finished try-on in the user's account ([product]: the store product's card data;
+  /// null for their own clothes).
+  Future<SavedTryOn> saveTryOn({
+    required String title,
+    required Map<String, String> paths,
+    String? jobId,
+    Map<String, dynamic>? product,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>('${ApiEndpoints.tryOnPath}/saved', data: {
+        'title': title,
+        'paths': paths,
+        'job_id': ?jobId,
+        'product': ?product,
+      });
+      return SavedTryOn.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  Future<void> deleteSaved(String id) async {
+    try {
+      await _dio.delete<void>('${ApiEndpoints.tryOnPath}/saved/$id');
+    } on DioException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// The shopper's rating of a finished try-on (1-5 stars + the problems they saw). With [consent],
+  /// the server keeps their photo, the garment and the result in their own private folder, so the
+  /// try-on model can learn from it (deleted with their account). Returns whether those were kept.
+  Future<bool> rate(
+    String jobId, {
+    required int rating,
+    List<String> problems = const [],
+    String? comment,
+    bool consent = false,
+    String? productId,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '${ApiEndpoints.tryOnPath}/$jobId/feedback',
+        data: {
+          'rating': rating,
+          'problems': problems,
+          if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
+          'consent': consent,
+          'product_id': ?productId,
+        },
+      );
+      return res.data?['training_saved'] == true;
     } on DioException catch (e) {
       throw _failure(e);
     }

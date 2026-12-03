@@ -34,7 +34,44 @@ async def sign(request: Request, user: AuthUser = Depends(require_user)) -> Resp
     return await forward(request, settings.tryon_url, "/tryon/sign", service="virtual try-on", user=user)
 
 
+# Saved try-ons (29 Nov 2026). Before "/tryon/{job_id}", or GET /tryon/saved would be read as a job id.
+@router.get("/tryon/saved", dependencies=[Depends(rate_limit("default"))], **_DOCS)
+async def saved(request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    return await forward(request, settings.tryon_url, "/tryon/saved", service="virtual try-on", user=user)
+
+
+@router.post("/tryon/saved", dependencies=[Depends(rate_limit("default"))], **_DOCS)
+async def save(request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    return await forward(request, settings.tryon_url, "/tryon/saved", service="virtual try-on", user=user)
+
+
+@router.delete("/tryon/saved/{saved_id}", dependencies=[Depends(rate_limit("default"))], **_DOCS)
+async def unsave(saved_id: str, request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    return await forward(request, settings.tryon_url, f"/tryon/saved/{saved_id}", service="virtual try-on",
+                         user=user)
+
+
 @router.get("/tryon/{job_id}", dependencies=[Depends(rate_limit("default"))], **_DOCS)
 async def status(job_id: str, request: Request, user: AuthUser = Depends(require_user)) -> Response:
     return await forward(request, settings.tryon_url, f"/tryon/{job_id}", service="virtual try-on", user=user,
                          timeout=_TIMEOUT)
+
+
+@router.post("/tryon/{job_id}/feedback", dependencies=[Depends(rate_limit("default"))], **_DOCS)
+async def feedback(job_id: str, request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    """The shopper's rating of a try-on (stars, problems, optional consent to learn from it)."""
+    return await forward(request, settings.tryon_url, f"/tryon/{job_id}/feedback", service="virtual try-on",
+                         user=user)
+
+
+@router.post("/tryon/{job_id}/spin3d", dependencies=[Depends(rate_limit("tryon"))], **_DOCS)
+async def start_spin3d(job_id: str, request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    """The 3D turn of a finished try-on (2 Dec 2026): one GPU run, then poll GET."""
+    return await forward(request, settings.tryon_url, f"/tryon/{job_id}/spin3d", service="virtual try-on",
+                         user=user, timeout=_TIMEOUT)
+
+
+@router.get("/tryon/{job_id}/spin3d", dependencies=[Depends(rate_limit("default"))], **_DOCS)
+async def spin3d_status(job_id: str, request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    return await forward(request, settings.tryon_url, f"/tryon/{job_id}/spin3d", service="virtual try-on",
+                         user=user, timeout=_TIMEOUT)

@@ -49,7 +49,7 @@ class Validators {
   static String? phone(String? value) {
     if (value == null || value.trim().isEmpty) return AppStrings.phoneRequired;
     final v = value.trim();
-    final regex = RegExp(r'^(?:03\d{9}|\+923\d{9}|923\d{9})$');
+    final regex = RegExp(r'^03\d{9}$'); // exactly 11 digits, starting with 03
     if (!regex.hasMatch(v)) return AppStrings.phoneInvalid;
     return null;
   }

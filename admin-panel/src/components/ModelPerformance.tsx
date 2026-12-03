@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ErrorBox, useData } from './ui';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
@@ -20,12 +21,46 @@ export interface MlService {
   learned_ranking_enabled?: boolean;
   weights?: Record<string, number>;
   auto_retrain_every_hours?: number;
+  retrain_running?: boolean;
   history?: { at: string; version?: string; status: string; reason?: string }[];
+}
+
+/** What shoppers said about their try-ons (GET /admin/ml "tryon"; 22 Nov 2026). */
+export interface TryOnFeedback {
+  up?: boolean;
+  ratings?: number;
+  average?: number | null;
+  problems?: Record<string, number>;
+  consented?: number;
+  ready_for_training?: number;
+  hard_cases?: number;
 }
 
 export interface MlStatus {
   recommendation?: MlService;
   scoring?: MlService;
+  tryon?: TryOnFeedback;
+}
+
+const PROBLEM_LABELS: Record<string, string> = {
+  face: 'face changed', body: 'body or pose changed', garment: 'garment wrong', colour: 'wrong colour',
+  background: 'picture broken', blurry: 'blurry',
+};
+
+/** The try-on feedback lines (pure: tested in modelPerformance.test.ts). */
+export function tryOnLines(t: TryOnFeedback | undefined): [string, string][] {
+  if (!t || t.up === false) return [];
+  const n = t.ratings ?? 0;
+  const problems = Object.entries(t.problems ?? {})
+    .filter(([, c]) => c > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, c]) => `${PROBLEM_LABELS[k] ?? k} ${c}`)
+    .join(' · ');
+  return [
+    ['Ratings', n ? `${n}, average ${(t.average ?? 0).toFixed(2)} / 5` : 'none yet'],
+    ['Problems reported', problems || '—'],
+    ['Shared to learn from', `${t.consented ?? 0} (${t.ready_for_training ?? 0} good enough to train on, ${t.hard_cases ?? 0} hard cases)`],
+  ];
 }
 
 const pct = (v: number | undefined) => (typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '—');
@@ -51,7 +86,32 @@ export function modelLines(ml: MlStatus): { recommendation: [string, string][]; 
   };
 }
 
-function ModelBlock({ title, service, lines }: { title: string; service?: MlService; lines: [string, string][] }) {
+function RetrainButton({ target, running, onDone }: { target: 'recommendation' | 'scoring'; running?: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const start = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ started: boolean }>('/admin/ml/retrain', { method: 'POST', body: { target } });
+      setNote(r.started ? 'Retraining started. The new model goes live only if it is at least as good.' : 'Already retraining.');
+      onDone();
+    } catch (e) {
+      setNote((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="small" style={{ marginTop: 6 }}>
+      <button className="btn btn-sm" disabled={busy || running} onClick={start}>{running ? 'Retraining…' : 'Retrain now'}</button>
+      {note && <span className="muted" style={{ marginLeft: 8 }}>{note}</span>}
+    </div>
+  );
+}
+
+function ModelBlock({ title, service, lines, target, onReload }: {
+  title: string; service?: MlService; lines: [string, string][]; target: 'recommendation' | 'scoring'; onReload: () => void;
+}) {
   const m = service?.live_model;
   const last = service?.history?.[service.history.length - 1];
   if (!service || service.up === false) return <p className="muted">{title}: service not reachable.</p>;
@@ -68,6 +128,7 @@ function ModelBlock({ title, service, lines }: { title: string; service?: MlServ
         {lines.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         {last && <div><dt>Last retraining</dt><dd>{last.status}{last.reason ? ` (${last.reason})` : ''}</dd></div>}
       </dl>
+      <RetrainButton target={target} running={service.retrain_running} onDone={onReload} />
     </div>
   );
 }
@@ -80,8 +141,23 @@ export function ModelPerformance() {
   const lines = modelLines(data);
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <ModelBlock title="Outfit ranking (LightGBM + Random Forest)" service={data.recommendation} lines={lines.recommendation} />
-      <ModelBlock title="Look score (Random Forest)" service={data.scoring} lines={lines.look} />
+      <ModelBlock title="Outfit ranking (LightGBM + Random Forest)" service={data.recommendation} lines={lines.recommendation}
+        target="recommendation" onReload={reload} />
+      <ModelBlock title="Look score (Random Forest)" service={data.scoring} lines={lines.look} target="scoring" onReload={reload} />
+      <div>
+        <h3 style={{ margin: '0 0 6px' }}>Virtual try-on (IDM-VTON + LoRA)</h3>
+        {data.tryon?.up === false ? <p className="muted">Try-on ratings could not be read.</p> : (
+          <>
+            <dl className="drawer-grid" style={{ marginTop: 0 }}>
+              {tryOnLines(data.tryon).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+            <p className="small muted" style={{ margin: '6px 0 0' }}>
+              Retraining the try-on model needs a GPU: build the pack with{' '}
+              <code>python -m services.tryon.lora.feedback_pack</code> and follow its steps (backend/services/tryon/lora/README.md).
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }

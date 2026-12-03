@@ -11,11 +11,15 @@ Dio createApiDio(GoTrueClient auth, {void Function()? onSessionExpired}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 10),
+      // The app reaches the gateway through ngrok; allow slower mobile DNS/TLS handshakes.
+      connectTimeout: const Duration(seconds: 20),
       sendTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 60),
       contentType: Headers.jsonContentType,
       responseType: ResponseType.json,
+      // the backend's fixed web address (an ngrok tunnel, 24 Nov 2026) would otherwise answer a
+      // first request with its warning page instead of the API; harmless on Wi-Fi
+      headers: const {'ngrok-skip-browser-warning': 'true'},
     ),
   );
   dio.interceptors.add(

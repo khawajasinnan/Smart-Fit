@@ -198,7 +198,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '12345');
     await _tapChoice(tester, 'Pathan');
     await _tapButton(tester, 'Continue');
-    expect(find.textContaining('valid Pakistani mobile number'), findsOneWidget);
+    expect(find.textContaining('11-digit Pakistani mobile number'), findsOneWidget);
     expect(find.text("Let's get to know you"), findsOneWidget);
   });
 

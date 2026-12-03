@@ -4,10 +4,10 @@ class AppStrings {
 
   // ─── App ───
   static const String appName = 'SmartFit';
-  static const String appTagline = 'Get your fit now!';
+  static const String appTagline = 'Dress Smart. Feel Amazing.';
 
   /// Project contact (also used by the scraper's User-Agent).
-  static const String supportEmail = 'admin@smartfit.pk';
+  static const String supportEmail = 'smartfit.pk1@gmail.com';
 
   // ─── Splash ───
   static const String splashSubtitle = 'AI-Powered Style, Tailored to You';
@@ -79,7 +79,7 @@ class AppStrings {
   static const String mustBe15 = 'You must be at least 15 years old to use SmartFit.';
   static const String acceptTerms = 'Please accept terms and conditions';
     static const String phoneRequired = 'Phone number is required';
-    static const String phoneInvalid = 'Please enter a valid Pakistani phone number (e.g. 03001234567)';
+    static const String phoneInvalid = 'Please enter your 11-digit Pakistani mobile number starting with 03 (e.g. 03001234567)';
 
   // ─── OTP / Verification ───
   static const String verifyEmail = 'Verify Your Email';

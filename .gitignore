@@ -36,6 +36,8 @@ __pycache__/
 .venv/
 venv/
 .venv-*/
+# the Python 3.11 the backend venv is built on (kept inside the project on D:, 21 Nov 2026)
+.python311/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -122,3 +124,32 @@ e2e/playwright-report/
 e2e/.auth/
 e2e/screens/
 e2e/*.log
+
+# 3D/brand render tools: previews and scratch output (frontend/tool/)
+frontend/tool/garments/preview/
+frontend/tool/garments/.raw/
+frontend/tool/brand/.out/
+frontend/tool/mascot/.raw/
+
+# ngrok (the backend's fixed web address, 24 Nov 2026): the program and its settings, not code
+/tools/
+
+# AWS deployment package (29 Nov 2026): contains model files, never committed
+/deploy-out/
+
+# 3 Dec 2026: only project files go to GitHub. Photos of people, scratch output, archives,
+# builds and logs in the repo root stay on this PC.
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+/*.zip
+/*.apk
+/*.ipa
+/*.log
+backend/test-results/
+# drafting images for the mascot / brand / garment drawings (the scripts that make them are kept)
+frontend/tool/**/*.png
+frontend/tool/**/*.jpg
+frontend/tool/**/*.webp
+frontend/tool/mascot_v1_archive/

@@ -10,7 +10,7 @@ const Duration kPageLoadDuration = Duration(milliseconds: 2200);
 
 /// Every newly opened screen (sign in / up, profile setup, the app's tabs on
 /// arrival, settings pages, ...) starts behind the SmartFit loader: the
-/// spinning 3D tee in its rounded ring, with a playful line. The screen builds
+/// turning 3D kurta in its rounded ring, with a playful line. The screen builds
 /// and loads its data underneath, then the cover fades away. Taps wait until
 /// it's gone. Switching between bottom tabs never shows it.
 class PageLoadingGate extends StatefulWidget {
@@ -25,7 +25,7 @@ class PageLoadingGate extends StatefulWidget {
   static const lines = [
     'Steaming the fabric…',
     'Picking your perfect fit…',
-    'Asking Zayn for a second opinion…',
+    'Asking your stylist for a second opinion…',
     'Matching colours to your skin tone…',
     'Ironing out the details…',
     'Raiding the new arrivals…',

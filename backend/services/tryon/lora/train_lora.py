@@ -149,17 +149,22 @@ def latest_checkpoint(out: Path) -> Path | None:
     return done[-1] if done else None
 
 
-def load_checkpoint(folder: Path, unet, optimizer, lr_sched, scaler) -> int:
+def load_adapter_weights(adapter_dir: Path, unet) -> None:
+    """A saved adapter's weights (adapter_model.safetensors, tensors only) into the LoRA layers."""
     from peft import set_peft_model_state_dict
     from safetensors.torch import load_file
 
-    weights = load_file(str(folder / "adapter" / "adapter_model.safetensors"))
+    weights = load_file(str(adapter_dir / "adapter_model.safetensors"))
     result = set_peft_model_state_dict(unet, weights)
     if getattr(result, "unexpected_keys", None):
-        raise RuntimeError(f"adapter checkpoint does not match the model: {result.unexpected_keys[:5]}")
+        raise RuntimeError(f"adapter does not match the model: {result.unexpected_keys[:5]}")
     for p in unet.parameters():
         if p.requires_grad:
             p.data = p.data.float()
+
+
+def load_checkpoint(folder: Path, unet, optimizer, lr_sched, scaler) -> int:
+    load_adapter_weights(folder / "adapter", unet)
     state = torch.load(folder / "state.pt", map_location="cpu", weights_only=True)
     optimizer.load_state_dict(state["optimizer"])
     lr_sched.load_state_dict(state["lr_scheduler"])
@@ -218,6 +223,9 @@ def parse_args(argv=None):
     ap.add_argument("--weights-dir", default="/tmp/smartfit-weights")
     ap.add_argument("--overfit", type=int, default=0, help="train on the first N samples only, no augmentation")
     ap.add_argument("--resume", default="", help='"auto" (newest checkpoint in --out) or a checkpoint folder')
+    ap.add_argument("--init-adapter", default="",
+                    help="start from this adapter's weights (fresh schedule): fine-tune the live adapter, e.g. on "
+                         "shoppers' accepted try-ons (feedback_pack.py)")
     ap.add_argument("--max-minutes", type=float, default=0, help="stop and checkpoint after this long (0 = no limit)")
     for name, value in vars(d).items():
         ap.add_argument("--" + name.replace("_", "-"), type=type(value), default=None,
@@ -272,6 +280,9 @@ def main(argv=None) -> int:
     step, samples_seen = 0, 0
     per_step = cfg.batch_size * cfg.grad_accum
     resume_from = latest_checkpoint(out) if args.resume == "auto" else (Path(args.resume) if args.resume else None)
+    if args.init_adapter and not resume_from:
+        load_adapter_weights(Path(args.init_adapter), unet)
+        print(f"started from the adapter in {args.init_adapter}")
     if resume_from:
         step = load_checkpoint(resume_from, unet, optimizer, lr_sched, scaler)
         samples_seen = samples_seen_in(resume_from, step, per_step)

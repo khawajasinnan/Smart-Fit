@@ -4,8 +4,8 @@ import 'package:smartfit/features/profile/data/models/cv_analysis_result.dart';
 import 'package:smartfit/shared_widgets/sf_brand.dart';
 
 /// Colours of the two pose models and the face mesh in the scan view (and its legend).
-const Color kMediaPipeColor = AppColors.primary400;
-const Color kHrnetColor = AppColors.accent600;
+Color get kMediaPipeColor => AppColors.roseSoft;
+Color get kHrnetColor => AppColors.rose;
 const Color kFaceMeshColor = Color(0xFF7DF9E0);
 
 /// Draws the backend scan on the photo: the MediaPipe skeleton, the HRNet
@@ -80,7 +80,7 @@ class ScanResultPainter extends CustomPainter {
       final measure = Paint()
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
-        ..color = kBrandLime.withValues(alpha: contourT);
+        ..color = kBrandRose.withValues(alpha: contourT);
       for (final entry in face.contours.entries) {
         final pts = entry.value;
         if (pts.length < 2 || contourT == 0) continue;

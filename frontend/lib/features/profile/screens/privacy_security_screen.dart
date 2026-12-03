@@ -104,7 +104,7 @@ class _PrivacySecurityScreenState extends ConsumerState<PrivacySecurityScreen> {
     await _run(() async {
       try {
         await ref.read(authNotifierProvider.notifier).changePassword(newPassword);
-        _snack('Password changed 🔒');
+        _snack('Password changed');
       } catch (e) {
         _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
       }
@@ -134,6 +134,7 @@ class _PrivacySecurityScreenState extends ConsumerState<PrivacySecurityScreen> {
       final text = const JsonEncoder.withIndent('  ').convert(data);
       if (!mounted) return;
       await showModalBottomSheet<void>(
+        useRootNavigator: true, // above the floating navbar
         context: context,
         isScrollControlled: true,
         showDragHandle: true,

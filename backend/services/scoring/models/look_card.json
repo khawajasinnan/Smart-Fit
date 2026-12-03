@@ -1,5 +1,7 @@
 {
-  "trained_at": "2026-11-17T19:22:58+00:00",
+  "version": "20261123T202502Z",
+  "trained_at": "2026-11-23T20:25:18+00:00",
+  "real_rows": 0,
   "features": [
     "style_score",
     "colour_score",
@@ -15,23 +17,27 @@
   "label_source": "weak (formula + stylist cap rules)",
   "rows": 6000,
   "metrics": {
-    "valid_mae": 2.72,
-    "valid_r2": 0.9114
+    "valid_mae": 2.69,
+    "valid_r2": 0.9195
   },
   "importance": {
-    "occasion_score": 0.6066,
-    "fit_score": 0.1824,
-    "hairstyle_score": 0.0993,
-    "style_score": 0.0546,
-    "colour_score": 0.0408,
-    "fit_known": 0.0119,
-    "hairstyle_known": 0.0021,
-    "style_known": 0.0013,
-    "colour_known": 0.0008,
+    "occasion_score": 0.6061,
+    "fit_score": 0.1952,
+    "hairstyle_score": 0.0897,
+    "style_score": 0.0622,
+    "colour_score": 0.033,
+    "fit_known": 0.0099,
+    "hairstyle_known": 0.0015,
+    "style_known": 0.0014,
+    "colour_known": 0.0006,
     "occasion_known": 0.0002
   },
   "versions": {
     "scikit-learn": "1.9.1"
   },
-  "version": "20261117T192258Z"
+  "real_holdout": {
+    "ratings": 0,
+    "mae": null,
+    "live_model_mae": null
+  }
 }

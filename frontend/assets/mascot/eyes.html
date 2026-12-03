@@ -53,7 +53,7 @@
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(24, 2, 0.1, 100);
   camera.position.set(0, 0.35, 10); camera.lookAt(0, 0.35, 0);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a948b, 1.0));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x948a90, 1.0));
   var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(2, 4, 6); scene.add(key);
 
   var gradTex = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255, 220, 220, 220, 255, 255, 255, 255, 255]), 3, 1);
@@ -61,8 +61,8 @@
   function toon(c) { return new THREE.MeshToonMaterial({ color: c, gradientMap: gradTex }); }
   function basic(c, o) { return new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {})); }
 
-  var LIGHT = { iris: 0x0a7d3b, irisRing: 0x39ff5a, pupil: 0x0a0c0a, lid: 0x3b433d, brow: 0x252b26 };
-  var DARK = { iris: 0x39ff5a, irisRing: 0xb8ffc6, pupil: 0x050505, lid: 0x5a6a5c, brow: 0x9aa39b };
+  var LIGHT = { iris: 0xb3245e, irisRing: 0xd9437f, pupil: 0x1d1820, lid: 0x4a4250, brow: 0x2a2430 };
+  var DARK = { iris: 0xee6fa2, irisRing: 0xf8c9db, pupil: 0x050405, lid: 0x6b5f69, brow: 0xaba0aa };
   var C = Object.assign({ white: 0xffffff }, params.get("dark") === "1" ? DARK : LIGHT);
   var R = 1.05;   // eyeball radius
   var root = new THREE.Group(); scene.add(root);
@@ -98,7 +98,7 @@
     x.bezierCurveTo(8, 72, 8, 20, 40, 20); x.bezierCurveTo(56, 20, 64, 34, 64, 40);
     x.bezierCurveTo(64, 34, 72, 20, 88, 20); x.bezierCurveTo(120, 20, 120, 72, 64, 112); x.fill(); });
   var zTex = spriteTex(function (x) { x.font = "bold 90px Arial"; x.textAlign = "center"; x.textBaseline = "middle";
-    x.lineWidth = 10; x.strokeStyle = "#fff"; x.strokeText("z", 64, 64); x.fillStyle = "#0a7d3b"; x.fillText("z", 64, 64); });
+    x.lineWidth = 10; x.strokeStyle = "#fff"; x.strokeText("z", 64, 64); x.fillStyle = "#b3245e"; x.fillText("z", 64, 64); });
   var hearts = [-1.18, 1.18].map(function (x) {
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, opacity: 0, depthWrite: false }));
     s.position.set(x, 0, 1.2); s.scale.set(0.95, 0.95, 1); scene.add(s); return s; });
@@ -106,7 +106,7 @@
   function starTex(color) { return spriteTex(function (x) { x.fillStyle = color; x.beginPath();
     for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, r = i % 2 ? 18 : 60; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
     x.closePath(); x.fill(); }); }
-  var starTexA = starTex("#39ff5a"), starTexB = starTex("#f6c945");
+  var starTexA = starTex("#d9437f"), starTexB = starTex("#f6c945");
   var stars = [];
   for (var si = 0; si < 10; si++) {
     var st = new THREE.Sprite(new THREE.SpriteMaterial({ map: si % 2 ? starTexB : starTexA, transparent: true, opacity: 0, depthWrite: false }));

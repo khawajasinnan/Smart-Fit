@@ -25,6 +25,7 @@ class ApiEndpoints {
   static const String chatPath = '/chat';
   static const String scrapeRecommendPath = '/scrape/recommend';
   static const String cvAnalyzePath = '/cv/analyze';
+  static const String profilePhotoCheckPath = '/profile/photo-check';
   static const String skinToneAnalyzePath = '/skin-tone/analyze';
   static const String skinTonePalettePath = '/skin-tone/palette';
   static const String cultureGuidePath = '/culture/guide';
@@ -33,6 +34,7 @@ class ApiEndpoints {
   static const String tryOnSignPath = '/tryon/sign';
   static const String hairstylesPath = '/hairstyles';
   static const String hairstyleFaceCheckPath = '/hairstyles/face-check';
+  static const String hairstyleCatalogPath = '/hairstyles/catalog'; // the preset gallery (2 Dec 2026)
   static const String lookScorePath = '/score';
   static const String lookFeedbackPath = '/feedback';
 }

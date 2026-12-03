@@ -145,14 +145,16 @@ void main() {
           MaterialApp(theme: AppTheme.lightTheme, home: Scaffold(body: Center(child: child))),
         );
 
-    testWidgets('SFLoader spins the 3D tee when large and is just the ring when small', (tester) async {
-      bool isTee(Widget w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.startsWith('assets/loader/cloth_');
+    testWidgets('SFLoader shows the swinging-hanger tile when large and is just the ring when small', (tester) async {
+      // 2 Dec 2026: the new loader, a tile with a hanger (CustomPaint) and three dots; small: the ring alone
+      bool isTile(Widget w) => w is Container && w.decoration is BoxDecoration &&
+          (w.decoration! as BoxDecoration).borderRadius != null && (w.decoration! as BoxDecoration).boxShadow != null;
       await pump(tester, const SFLoader(label: 'Loading admin data…'));
-      expect(find.byWidgetPredicate(isTee), findsOneWidget);
+      expect(find.byWidgetPredicate(isTile), findsOneWidget);
       expect(find.text('Loading admin data…'), findsOneWidget);
 
       await pump(tester, const SFLoader.small());
-      expect(find.byWidgetPredicate(isTee), findsNothing);
+      expect(find.byWidgetPredicate(isTile), findsNothing);
     });
 
     testWidgets('BodyScanCard lists the results', (tester) async {

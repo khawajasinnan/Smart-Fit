@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
 import 'package:smartfit/core/constants/app_colors.dart';
 import 'package:smartfit/core/providers/supabase_provider.dart';
 import 'package:smartfit/core/router/route_paths.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/features/home/data/style_streak.dart';
+import 'package:smartfit/features/home/data/trending_history.dart';
 import 'package:smartfit/features/profile/providers/profile_provider.dart';
 import 'package:smartfit/features/recommendation/data/models/product_recommendation_model.dart';
 import 'package:smartfit/features/recommendation/data/services/scraper_api_service.dart';
@@ -18,17 +22,17 @@ import 'package:smartfit/shared_widgets/pressable.dart';
 import 'package:smartfit/shared_widgets/skeletons.dart';
 import 'package:smartfit/shared_widgets/zayn_avatar.dart';
 
-/// Home cards (spec §23.19): Zayn's tip of the day, the style streak with a
+/// Home cards (spec §23.19): the stylist's (Zeno's or Aiza's) tip of the day, the style streak with a
 /// daily challenge, and trending picks from the synced catalog.
 
 BoxDecoration _cardDecoration(BuildContext context) => BoxDecoration(
       color: context.sf.surfaceElevated,
       borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: context.sf.glassBorder),
+      border: Border.all(color: AppColors.ink, width: AppBorders.width),
       boxShadow: context.sf.cardShadow,
     );
 
-// ── Zayn's tip of the day ────────────────────────────────────────────────────
+// ── The stylist's tip of the day ────────────────────────────────────────────────────
 
 const zaynTips = [
   'Tuck the front of your shirt, leave the back out. Instant "I tried, but not too hard."',
@@ -39,7 +43,7 @@ const zaynTips = [
   'Roll your sleeves twice, not once. The details are where the drip is.',
   'For shaadi season: pick your colour first, then the fabric. Never the other way.',
   'If it fits in the shoulders, a tailor can fix the rest. Remember that at sales.',
-  'Earth tones for warm skin, jewel tones for cool skin. Zayn has spoken.',
+  'Earth tones for warm skin, jewel tones for cool skin. Your stylist has spoken.',
   'A crisp white tee is the best investment in your wardrobe. Fight me.',
   'Socks are the plot twist of your outfit. Make them interesting.',
   'Dupatta drape changes the whole vibe: one shoulder for casual, both for formal.',
@@ -50,6 +54,26 @@ const zaynTips = [
 String tipFor(DateTime day, [int offset = 0]) =>
     zaynTips[(day.difference(DateTime(2026)).inDays.abs() + offset) % zaynTips.length];
 
+/// Redraws a card when the stylist changes (1 Dec 2026: a woman's Home said "ZENO'S TIP OF THE DAY":
+/// the card was drawn before her profile's gender switched the stylist to Aiza, and never again).
+mixin _FollowsStylist<T extends StatefulWidget> on State<T> {
+  void _stylistChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    StylistChoice.current.addListener(_stylistChanged);
+  }
+
+  @override
+  void dispose() {
+    StylistChoice.current.removeListener(_stylistChanged);
+    super.dispose();
+  }
+}
+
 class ZaynTipCard extends StatefulWidget {
   const ZaynTipCard({super.key});
 
@@ -57,7 +81,7 @@ class ZaynTipCard extends StatefulWidget {
   State<ZaynTipCard> createState() => _ZaynTipCardState();
 }
 
-class _ZaynTipCardState extends State<ZaynTipCard> {
+class _ZaynTipCardState extends State<ZaynTipCard> with _FollowsStylist {
   int _offset = 0;
 
   @override
@@ -80,7 +104,7 @@ class _ZaynTipCardState extends State<ZaynTipCard> {
             padding: const EdgeInsets.all(2.5),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.hotPink, // Zayn's ring on his tip card
+              color: AppColors.pink, // the stylist's ring on the tip card
             ),
             child: avatar,
           ),
@@ -91,9 +115,9 @@ class _ZaynTipCardState extends State<ZaynTipCard> {
               children: [
                 Row(
                   children: [
-                    Text("ZAYN'S TIP OF THE DAY",
+                    Text("${StylistChoice.current.value.displayName}'s tip of the day",
                         style: context.tt.labelSmall?.copyWith(
-                            color: context.sf.accentText, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                            color: context.sf.accentText, fontWeight: FontWeight.w700, letterSpacing: 0)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -116,8 +140,8 @@ class _ZaynTipCardState extends State<ZaynTipCard> {
                   runSpacing: 6,
                   children: [
                     _SmallAction(
-                      icon: Icons.auto_awesome_rounded,
-                      label: 'Ask Zayn',
+                      icon: Icons.chat_bubble_outline_rounded,
+                      label: 'Ask ${StylistChoice.current.value.displayName}',
                       filled: true,
                       onTap: () => context.go(RoutePaths.chat),
                     ),
@@ -184,7 +208,7 @@ class StyleStreakCard extends ConsumerStatefulWidget {
   ConsumerState<StyleStreakCard> createState() => _StyleStreakCardState();
 }
 
-class _StyleStreakCardState extends ConsumerState<StyleStreakCard> {
+class _StyleStreakCardState extends ConsumerState<StyleStreakCard> with _FollowsStylist {
   bool _celebrate = false;
 
   Future<void> _done() async {
@@ -205,7 +229,7 @@ class _StyleStreakCardState extends ConsumerState<StyleStreakCard> {
     final now = DateTime.now();
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-    Widget flame = const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFF7A1A), size: 30);
+    Widget flame = const Icon(Icons.local_fire_department_rounded, color: AppColors.ink, size: 30); // one accent only (unslop)
     if (!reduced && s.streak > 0) {
       flame = flame
           .animate(onPlay: (c) => c.repeat(reverse: true))
@@ -229,7 +253,7 @@ class _StyleStreakCardState extends ConsumerState<StyleStreakCard> {
                     label: '${s.streak} day style streak',
                     excludeSemantics: true,
                     child: Text.rich(TextSpan(children: [
-                      TextSpan(text: '${s.streak}', style: context.tt.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+                      TextSpan(text: '${s.streak}', style: context.tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
                       TextSpan(
                           text: s.streak == 1 ? ' day streak' : ' day streak',
                           style: context.tt.titleSmall?.copyWith(color: context.sf.textMuted, fontWeight: FontWeight.w700)),
@@ -257,14 +281,14 @@ class _StyleStreakCardState extends ConsumerState<StyleStreakCard> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: context.sf.highlight.withValues(alpha: 0.06),
+                  color: context.isDark ? context.sf.surfaceSunken : AppColors.surfaceRaised, // a neutral step
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("TODAY'S CHALLENGE",
-                        style: context.tt.labelSmall?.copyWith(color: context.sf.highlight, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                    Text("Today's challenge",
+                        style: context.tt.labelSmall?.copyWith(color: context.sf.highlight, fontWeight: FontWeight.w700, letterSpacing: 0)),
                     const SizedBox(height: 4),
                     Text(challengeFor(now), style: context.tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 10),
@@ -277,7 +301,7 @@ class _StyleStreakCardState extends ConsumerState<StyleStreakCard> {
                                 const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 20),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Text('Challenge done. Zayn is proud. See you tomorrow!',
+                                  child: Text('Challenge done. ${StylistChoice.current.value.displayName} is proud. See you tomorrow!',
                                       style: context.tt.labelLarge?.copyWith(color: const Color(0xFF16A34A), fontWeight: FontWeight.w700)),
                                 ),
                               ],
@@ -319,21 +343,21 @@ class _DayDot extends StatelessWidget {
           height: 30,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: lit ? AppColors.neonGreen : context.sf.highlight.withValues(alpha: 0.08),
+            color: lit ? AppColors.rose : (context.isDark ? context.sf.surfaceSunken : AppColors.surfaceRaised),
             border: today
                 ? Border.all(color: context.sf.highlight, width: 2)
                 : (lit ? null : Border.all(color: context.sf.highlight.withValues(alpha: 0.22), width: 1.2)),
           ),
-          child: lit ? const Icon(Icons.local_fire_department_rounded, size: 16, color: AppColors.ink900) : null,
+          child: lit ? const Icon(Icons.local_fire_department_rounded, size: 16, color: AppColors.ink) : null,
         ),
         const SizedBox(height: 4),
-        Text(letter, style: context.tt.labelSmall?.copyWith(color: context.sf.textMuted, fontWeight: today ? FontWeight.w900 : null)),
+        Text(letter, style: context.tt.labelSmall?.copyWith(color: context.sf.textMuted, fontWeight: today ? FontWeight.w700 : null)),
       ],
     );
   }
 }
 
-/// A short burst of sparkles and hearts when a challenge is done.
+/// A short burst of hearts when a challenge is done.
 class _Confetti extends StatelessWidget {
   const _Confetti();
 
@@ -341,12 +365,12 @@ class _Confetti extends StatelessWidget {
   Widget build(BuildContext context) {
     final second = context.sf.highlight;
     final items = [
-      (Icons.auto_awesome, const Color(0xFFF6C945), -0.8, -0.9),
-      (Icons.favorite, AppColors.hotPink, 0.7, -1.0),
-      (Icons.star_rounded, second, -0.2, -1.1),
-      (Icons.auto_awesome, AppColors.accent600, 0.9, -0.3),
+      (Icons.favorite, AppColors.pink, -0.8, -0.9),
+      (Icons.favorite, AppColors.rose, 0.7, -1.0),
+      (Icons.favorite, second, -0.2, -1.1),
+      (Icons.favorite, AppColors.pink, 0.9, -0.3),
       (Icons.favorite, second, -1.0, -0.2),
-      (Icons.star_rounded, const Color(0xFFF6C945), 0.3, -0.6),
+      (Icons.favorite, AppColors.rose, 0.3, -0.6),
     ];
     return Stack(
       children: [
@@ -368,18 +392,68 @@ class _Confetti extends StatelessWidget {
 
 // ── Trending picks ───────────────────────────────────────────────────────────
 
-/// Real products from the synced catalog for this profile and taste,
-/// loaded once per session.
+/// Real products from the synced catalog for this profile and taste, loaded once per session or on
+/// "Show different picks". What was shown recently comes back only when nothing new is left, and each
+/// load is a new rotation of the best matches (24 Nov 2026).
+/// How often and how long "Trending for you" waits for a backend whose catalog is still loading.
+int trendingLoadingRetries = 6;
+Duration trendingRetryDelay = const Duration(seconds: 10);
+
 final trendingPicksProvider = FutureProvider.autoDispose<List<ProductRecommendation>>((ref) async {
   final userId = ref.watch(currentUserProvider.select((u) => u?.id));
   if (userId == null) return const [];
   final profile = ref.watch(profileNotifierProvider(userId)).valueOrNull;
   if (profile == null) return const [];
   final taste = ref.read(feedbackActionsProvider).tasteProfile();
-  final result = await ref.read(scraperApiServiceProvider).searchProducts(profile: profile, taste: taste, maxProducts: 10);
+  final history = TrendingHistory(await SharedPreferences.getInstance());
+  final rotation = await history.nextRotation(userId);
+  Future<ScrapeRecommendResponse> ask() => ref.read(scraperApiServiceProvider).searchProducts(
+        profile: profile,
+        taste: taste,
+        maxProducts: 10,
+        excludeIds: history.seen(userId),
+        rotation: rotation,
+      );
+  var result = await ask();
+  // 2 Dec 2026: right after a backend restart the catalog may still be loading; the cards keep their
+  // loading look and ask again instead of showing nothing ("0 products").
+  for (var i = 0; i < trendingLoadingRetries && result.catalogLoading && result.products.isEmpty; i++) {
+    await Future<void>.delayed(trendingRetryDelay);
+    result = await ask();
+  }
+  await history.remember(userId, [for (final p in result.products) p.key]);
   ref.keepAlive();
   return result.products;
 });
+
+/// "Trending for you" when there is nothing to show: its title, why, and "Try again".
+class _TrendingNotice extends StatelessWidget {
+  const _TrendingNotice({required this.text, required this.onRetry});
+
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Trending for you', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 class TrendingPicks extends ConsumerWidget {
   const TrendingPicks({super.key});
@@ -398,11 +472,29 @@ class TrendingPicks extends ConsumerWidget {
           itemBuilder: (_, _) => const SkeletonBox(width: 220, height: 300, radius: 26),
         ),
       ),
-      error: (_, _) => const SizedBox.shrink(),
+      // 2 Dec 2026, the user: "the trending for you products should be shown on the home page". A failed
+      // or empty load used to hide the whole section without a word; now it says so and offers a retry.
+      error: (_, _) => _TrendingNotice(
+        text: "Trending picks couldn't load right now.",
+        onRetry: () => ref.invalidate(trendingPicksProvider),
+      ),
       data: (items) {
         final visible = [for (final p in items) if (!rejected.contains(p.key)) p];
-        if (visible.isEmpty) return const SizedBox.shrink();
-        return ProductCarousel(products: visible, title: 'Trending for you');
+        if (visible.isEmpty) {
+          return _TrendingNotice(
+            text: 'No new trending picks in your size right now.',
+            onRetry: () => ref.invalidate(trendingPicksProvider),
+          );
+        }
+        return ProductCarousel(
+          products: visible,
+          title: 'Trending for you',
+          action: IconButton(
+            tooltip: 'Show different picks',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => ref.invalidate(trendingPicksProvider),
+          ),
+        );
       },
     );
   }

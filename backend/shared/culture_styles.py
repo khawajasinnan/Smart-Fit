@@ -4,7 +4,7 @@ The user asked that a profile's culture shows that culture's clothes (Punjabi:
 kurta, tehmat/dhoti, turban ...) for every culture, Gilgit-Baltistan included.
 Our 67 stores sell almost none of the regional pieces (checked 21 Nov 2026 in
 25,286 products: 0 khussa, 0 Peshawari chappal, 0 Sindhi topi, 0 Balochi dress,
-0 turban), so the user chose: an outfit guide (shown on Home, used by Zayn)
+0 turban), so the user chose: an outfit guide (shown on Home, used by Zeno)
 plus real products that match (kurtas, waistcoats, ajrak, rilli, chunri ...).
 
 Sources (checked 21 Nov 2026): Wikipedia "Pakistani clothing", "Saraiki shalwar
@@ -186,6 +186,55 @@ CULTURES: dict[str, CultureLook] = {
             "women": ["frock", "shawl", "embroidered", "wool"],
         },
     },
+    # 23 Nov 2026, from research on regional dress (Wikipedia "Pheran", "Pakistani clothing";
+    # Dawn "That Kashmiri feeling"): the pheran is Kashmir's long, loose wool or cotton gown for men
+    # and women; the Hazara region of Khyber Pakhtunkhwa wears Punjabi-style long kurtas, and
+    # Hindko-speaking women wear velvet (makhmal) shalwar kameez.
+    "kashmiri": {
+        "label": "Kashmiri",
+        "region": "Azad Kashmir (Muzaffarabad, Mirpur, Neelum)",
+        "intro": "The pheran, a long, loose gown in wool for winter and cotton for summer, with fine aari and tilla embroidery.",
+        "colours": ["maroon", "cream", "brown", "green", "grey", "multicolour"],
+        "men": [
+            {"name": "Pheran look", "pieces": ["Knee-length wool pheran", "Shalwar or straight trousers", "Shawl"],
+             "when": "Winter, daily wear, guests", "search": "wool kurta"},
+            {"name": "Kashmiri shawl look", "pieces": ["Kameez shalwar", "Embroidered Kashmiri shawl", "Waistcoat"],
+             "when": "Weddings, Eid", "search": "shawl"},
+        ],
+        "women": [
+            {"name": "Embroidered pheran", "pieces": ["Pheran with tilla or aari embroidery", "Shalwar",
+                                                    "Dupatta or headscarf"],
+             "when": "Weddings, festivals, winter", "search": "embroidered kurta"},
+            {"name": "Winter shawl look", "pieces": ["Long kameez", "Shalwar", "Pashmina or wool shawl"],
+             "when": "Winter, daily wear", "search": "shawl"},
+        ],
+        "catalog_words": {
+            "men": ["shawl", "wool", "kurta", "waistcoat", "shalwar kameez"],
+            "women": ["embroidered", "shawl", "wool", "khaddar", "kurta"],
+        },
+    },
+    "hazarewal": {
+        "label": "Hazarewal",
+        "region": "Hazara (Abbottabad, Mansehra, Haripur)",
+        "intro": "Punjabi-style long kurtas with side slits for men; velvet (makhmal) shalwar kameez for women at weddings.",
+        "colours": ["white", "cream", "maroon", "black", "green", "gold"],
+        "men": [
+            {"name": "Long kurta shalwar", "pieces": ["Long kurta with side slits", "Shalwar", "Waistcoat"],
+             "when": "Daily wear, Jumma, Eid", "search": "kurta shalwar"},
+            {"name": "Winter look", "pieces": ["Kameez shalwar", "Wool waistcoat", "Chadar (shawl)"],
+             "when": "Winter", "search": "waistcoat"},
+        ],
+        "women": [
+            {"name": "Makhmal suit", "pieces": ["Velvet (makhmal) kameez", "Shalwar", "Embroidered dupatta"],
+             "when": "Weddings, Eid", "search": "velvet"},
+            {"name": "Everyday suit", "pieces": ["Lawn or khaddar kameez", "Shalwar", "Dupatta"],
+             "when": "Daily wear", "search": "3 piece"},
+        ],
+        "catalog_words": {
+            "men": ["kurta", "shalwar", "waistcoat", "shawl"],
+            "women": ["velvet", "embroidered", "3 piece", "khaddar"],
+        },
+    },
 }
 
 # What people write in a profile / chat -> the guide's key.
@@ -195,6 +244,8 @@ _ALIASES = {
     "balochi": "balochi", "baloch": "balochi", "baluchi": "balochi", "balochistan": "balochi",
     "pathan": "pathan", "pashtun": "pathan", "pakhtun": "pathan", "pukhtun": "pathan", "pashto": "pathan",
     "saraiki": "saraiki", "siraiki": "saraiki", "seraiki": "saraiki", "multani": "saraiki",
+    "kashmiri": "kashmiri", "kashmir": "kashmiri", "azad kashmir": "kashmiri", "pahari": "kashmiri",
+    "hazarewal": "hazarewal", "hazara": "hazarewal", "hindko": "hazarewal", "hazarawal": "hazarewal",
     "gilgiti": "gilgiti", "gilgit": "gilgiti", "gilgit-baltistan": "gilgiti", "gilgit baltistan": "gilgiti",
     "balti": "gilgiti", "hunza": "gilgiti", "hunzai": "gilgiti", "shina": "gilgiti",
 }
@@ -237,7 +288,7 @@ def culture_words(name: str | None) -> set[str]:
 
 
 def prompt_summary() -> str:
-    """One line per culture and gender, for Zayn's system prompt."""
+    """One line per culture and gender, for Zeno's system prompt."""
     lines = []
     for c in CULTURES.values():
         for side in ("men", "women"):

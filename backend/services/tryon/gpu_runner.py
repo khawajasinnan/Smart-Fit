@@ -19,7 +19,7 @@ import logging
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from PIL import Image, ImageDraw, ImageFont
@@ -37,6 +37,8 @@ class ViewOutcome:
     image_jpeg: bytes | None = None
     error_code: str | None = None
     message: str | None = None
+    # what in the photo made the model guess (person_keep.accuracy_notes codes), 24 Nov 2026
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -49,6 +51,12 @@ class ViewTask:
     seed: int
     steps: int
     angle: str
+    # the same framing at full resolution (up to 1536x2048): the result is composed into it,
+    # so only the clothes change (person_keep.py, 21 Nov 2026)
+    person_full_jpeg: bytes | None = None
+    # a full outfit whose name says it has trousers (shalwar, gharara, 3-piece suit): the legs may
+    # be painted too, bare or not (person_keep.leg_area, 24 Nov 2026)
+    cover_legs: bool = False
 
 
 class Runner(Protocol):
@@ -84,6 +92,8 @@ class ModalRunner:
             use_lora=task.use_lora,
             seed=task.seed,
             steps=task.steps,
+            person_full_jpeg=task.person_full_jpeg,
+            cover_legs=task.cover_legs,
         )
         return call.object_id
 
@@ -101,7 +111,8 @@ class ModalRunner:
                                message="The try-on generator had a problem with this photo. Please try again.")
         if not out.get("ok"):
             return ViewOutcome("failed", error_code=out.get("error_code") or "GPU_ERROR", message=out.get("message"))
-        return ViewOutcome("done", image_jpeg=out["image"])
+        notes = [n for n in out.get("notes") or [] if isinstance(n, str)]
+        return ViewOutcome("done", image_jpeg=out["image"], notes=notes)
 
 
 # ── Mock (TEST MODE) ─────────────────────────────────────────────────────────

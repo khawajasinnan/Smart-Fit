@@ -22,7 +22,7 @@ def test_culture_names_people_use(name, key):
 
 def test_unknown_or_empty_culture_has_no_guide():
     assert culture_key("") is None and culture_key(None) is None
-    assert culture_guide("Kashmiri", "male") is None
+    assert culture_guide("Brahui", "male") is None
 
 
 def test_every_culture_has_looks_for_men_and_women():
@@ -66,4 +66,4 @@ def test_the_guide_endpoint():
     client = TestClient(rec.app)  # no lifespan: the route needs no model or catalog
     res = client.get("/culture/guide", params={"culture": "Pashtun", "gender": "male"}).json()
     assert res["guide"]["key"] == "pathan" and res["guide"]["gender"] == "men"
-    assert client.get("/culture/guide", params={"culture": "Kashmiri"}).json() == {"guide": None}
+    assert client.get("/culture/guide", params={"culture": "Brahui"}).json() == {"guide": None}

@@ -8,6 +8,7 @@ import 'package:smartfit/core/errors/failure.dart';
 import 'package:smartfit/features/recommendation/data/models/product_recommendation_model.dart';
 import 'package:smartfit/features/tryon/data/tryon_api_service.dart';
 import 'package:smartfit/features/tryon/data/tryon_models.dart';
+import 'package:smartfit/features/tryon/providers/saved_tryons_provider.dart';
 import 'package:smartfit/features/tryon/providers/tryon_provider.dart';
 import 'package:smartfit/features/tryon/screens/tryon_screen.dart';
 import 'package:smartfit/features/wardrobe/providers/wardrobe_provider.dart';
@@ -26,6 +27,32 @@ class _Fixed extends TryOnController {
   }
 
   void refresh() => state = state.copyWith();
+}
+
+/// Two saved try-ons for the "Your saved try-ons" row (29 Nov 2026).
+class _SavedApi extends TryOnApiService {
+  _SavedApi() : super(Dio());
+
+  @override
+  Future<List<SavedTryOn>> listSaved() async => [
+        SavedTryOn(
+          id: 's1',
+          title: 'Relaxed Fit Hoodie',
+          paths: const {'front': 'u/s1/front.jpg', 'right': 'u/s1/right.jpg'},
+          product: const {'brand': 'Outfitters'},
+          savedAt: DateTime(2026, 11, 29),
+        ),
+        SavedTryOn(
+          id: 's2',
+          title: 'Purple cotton tee',
+          paths: const {'front': 'u/s2/front.jpg'},
+          savedAt: DateTime(2026, 11, 28),
+        ),
+      ];
+
+  @override
+  Future<Map<String, String>> sign(List<String> paths) async =>
+      {for (final p in paths) p: 'https://signed/${p.split('/').last}'};
 }
 
 const _product = ProductRecommendation(
@@ -111,6 +138,7 @@ void main() {
     await pumpScreen(tester, screen, mode: mode, overrides: [
       tryOnControllerProvider.overrideWith((ref) => fixed),
       wardrobeNotifierProvider.overrideWith((ref) => FakeWardrobe(sampleWardrobe(DateTime.now()))),
+      savedTryOnsProvider.overrideWith((ref) => SavedTryOnsNotifier(_SavedApi())),
     ]);
     // result images: the drawn "dressed" figures instead of the network
     ImageProvider local(String url) {

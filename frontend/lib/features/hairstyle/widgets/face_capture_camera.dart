@@ -346,13 +346,13 @@ class _FaceCaptureCameraState extends ConsumerState<FaceCaptureCamera> with Widg
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: (ready ? kBrandLime : const Color(0xFFFFC857)).withValues(alpha: 0.8)),
+                      border: Border.all(color: (ready ? kBrandRose : const Color(0xFFFFC857)).withValues(alpha: 0.8)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(ready ? Icons.check_circle_rounded : Icons.face_retouching_natural_rounded,
-                            size: 18, color: ready ? kBrandLime : const Color(0xFFFFC857)),
+                            size: 18, color: ready ? kBrandRose : const Color(0xFFFFC857)),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
@@ -423,7 +423,7 @@ class GuidePainter extends CustomPainter {
     final colour = switch (state) {
       GuideState.searching => Colors.white,
       GuideState.adjust => const Color(0xFFFFC857),
-      GuideState.ready => kBrandLime,
+      GuideState.ready => kBrandRose,
     };
     final width = size.shortestSide * 0.012;
     canvas.drawOval(rect, Paint()
@@ -440,7 +440,7 @@ class GuidePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = width * 1.6
-          ..color = kBrandLime,
+          ..color = kBrandRose,
       );
     }
   }

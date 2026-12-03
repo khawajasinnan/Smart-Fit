@@ -43,7 +43,7 @@ class SFGlassCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: sf.glassFill,
         borderRadius: radius,
-        border: Border.all(color: sf.glassBorder),
+        border: Border.all(color: sf.glassBorder, width: AppBorders.width), // neo-brutalist ink outline
       ),
       child: child,
     );

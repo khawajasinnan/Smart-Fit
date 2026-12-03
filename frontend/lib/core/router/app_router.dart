@@ -96,7 +96,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
-      // ── The 6 tabs (order = nav bar order; Zayn's chat is the centre, index 3) ──
+      // ── The 6 tabs (order = nav bar order; Zeno's chat is the centre, index 3) ──
       StatefulShellRoute(
         // The loader plays once when the tabs appear (after sign-in or
         // onboarding); switching tabs keeps the shell, so it stays instant.

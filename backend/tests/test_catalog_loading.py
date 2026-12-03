@@ -133,3 +133,54 @@ def test_the_first_request_never_waits_past_the_limit(cache, monkeypatch):
 
 def test_first_wait_stays_below_the_gateway_timeout():
     assert rec.CATALOG_FIRST_WAIT_SECONDS + 15 < settings.proxy_timeout_seconds
+
+
+# ── 2 Dec 2026: Home showed "0 products" right after a restart ──────────────
+
+
+def test_a_good_load_is_saved_and_read_back_at_the_next_start(cache, monkeypatch, tmp_path):
+    from shared.schemas.catalog import ScrapedProduct
+
+    path = tmp_path / "catalog_warm.json.gz"
+    monkeypatch.setattr(settings, "catalog_warm_cache_path", str(path))
+
+    async def load(_client):
+        return [ScrapedProduct.model_validate(row(i)) for i in range(3)]
+
+    monkeypatch.setattr(rec, "load_products", load)
+    asyncio.run(rec._reload_catalog())
+    assert path.exists()
+
+    # a fresh start: nothing in memory, the store not answered yet
+    monkeypatch.setattr(rec, "_catalog_items", [])
+    asyncio.run(rec._load_warm_cache())
+    assert [p["id"] for p in rec._catalog_items] == [f"outfitters:p{i:05d}" for i in range(3)]
+    assert isinstance(rec._catalog_items[0]["catalog_updated_at"], str)  # dates come back as text
+
+
+def test_no_copy_when_the_setting_is_empty(cache, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "catalog_warm_cache_path", "")
+    rec._write_warm_cache([{"id": "x"}])
+    asyncio.run(rec._load_warm_cache())
+    assert rec._catalog_items == []
+    assert not list(tmp_path.iterdir())
+
+
+def test_an_unreadable_copy_is_ignored(cache, monkeypatch, tmp_path):
+    path = tmp_path / "catalog_warm.json.gz"
+    path.write_bytes(b"not gzip")
+    monkeypatch.setattr(settings, "catalog_warm_cache_path", str(path))
+    asyncio.run(rec._load_warm_cache())
+    assert rec._catalog_items == []
+
+
+def test_nothing_loaded_yet_says_so_instead_of_no_products(cache, monkeypatch):
+    from shared.schemas.recommendation import ScrapeRecommendRequest
+
+    async def empty():
+        return []
+
+    monkeypatch.setattr(rec, "catalog_fallback_items", empty)
+    out = asyncio.run(rec.recommend_products(ScrapeRecommendRequest()))
+    assert out.products == [] and out.catalog_loading is True
+    assert "still loading" in out.message

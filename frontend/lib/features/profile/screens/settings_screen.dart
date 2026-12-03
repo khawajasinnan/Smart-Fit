@@ -22,6 +22,8 @@ import 'package:smartfit/shared_widgets/safe_network_image.dart';
 import 'package:smartfit/shared_widgets/sf_entrance.dart';
 import 'package:smartfit/shared_widgets/sf_glass_card.dart';
 import 'package:smartfit/shared_widgets/sf_scaffold.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
+import 'package:smartfit/shared_widgets/zayn_avatar.dart';
 
 /// Profile tab: account, appearance, notifications and support (SFR-007, SFR-008).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -56,21 +58,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _setNotifications(bool value) async {
     HapticFeedback.lightImpact();
-    final granted = await ref.read(notificationNotifierProvider.notifier).setEnabled(value);
+    final granted = await ref
+        .read(notificationNotifierProvider.notifier)
+        .setEnabled(value);
     if (!value) {
       _snack('Notifications are off.');
     } else if (!granted) {
-      _snack('Allow notifications for SmartFit in your phone settings to receive them.');
+      _snack(
+        'Allow notifications for SmartFit in your phone settings to receive them.',
+      );
     } else {
-      _snack("Notifications are on. We'll let you know when your looks are ready ✨");
+      _snack(
+        "Notifications are on. We'll let you know when your looks are ready",
+      );
     }
   }
 
   Future<void> _pickReminderTime(TimeOfDay current) async {
-    final picked = await showTimePicker(context: context, initialTime: current, helpText: 'Daily style reminder');
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current,
+      helpText: 'Daily style reminder',
+    );
     if (picked == null) return;
-    await ref.read(notificationNotifierProvider.notifier).setReminderTime(picked);
-    if (mounted) _snack('Reminder set for ${picked.format(context)} every day.');
+    await ref
+        .read(notificationNotifierProvider.notifier)
+        .setReminderTime(picked);
+    if (mounted) {
+      _snack('Reminder set for ${picked.format(context)} every day.');
+    }
   }
 
   Future<void> _logout() async {
@@ -81,8 +97,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: const Text('Log out?'),
         content: const Text('You can sign back in any time.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Log out'),
+          ),
         ],
       ),
     );
@@ -92,7 +114,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(authNotifierProvider.notifier).signOut();
       if (mounted) context.go(RoutePaths.login);
     } catch (_) {
-      _snack("Couldn't log out. Check your connection and try again.", error: true);
+      _snack(
+        "Couldn't log out. Check your connection and try again.",
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _signingOut = false);
     }
@@ -101,20 +126,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// The skin tone analyzer; its result (shade + undertone) is saved to the profile.
   Future<void> _analyzeSkin(String userId, UserProfileModel? profile) async {
     final choice = await Navigator.of(context).push<SkinToneChoice>(
-      MaterialPageRoute(builder: (_) => SkinToneAnalyzerScreen(profilePhotoUrl: profile?.photoUrl)),
+      MaterialPageRoute(
+        builder: (_) =>
+            SkinToneAnalyzerScreen(profilePhotoUrl: profile?.photoUrl),
+      ),
     );
     if (choice == null || profile == null || !mounted) return;
     try {
       await ref
           .read(profileNotifierProvider(userId).notifier)
-          .updateProfile(profile.copyWith(skinTone: choice.skinTone, skinUndertone: choice.undertone));
-      _snack('Saved: ${choice.skinTone}${choice.undertone == null ? '' : ', ${choice.undertone} undertone'}.');
+          .updateProfile(
+            profile.copyWith(
+              skinTone: choice.skinTone,
+              skinUndertone: choice.undertone,
+            ),
+          );
+      _snack(
+        'Saved: ${choice.skinTone}${choice.undertone == null ? '' : ', ${choice.undertone} undertone'}.',
+      );
     } catch (_) {
       _snack("Couldn't save your skin tone. Please try again.", error: true);
     }
   }
 
-  Future<void> _rename(String userId, UserProfileModel? profile, String currentName) async {
+  Future<void> _rename(
+    String userId,
+    UserProfileModel? profile,
+    String currentName,
+  ) async {
     _nameCtrl.text = currentName == 'Your profile' ? '' : currentName;
     final newName = await showDialog<String>(
       context: context,
@@ -124,11 +163,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           controller: _nameCtrl,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Full name', prefixIcon: Icon(Icons.badge_outlined)),
+          decoration: const InputDecoration(
+            hintText: 'Full name',
+            prefixIcon: Icon(Icons.badge_outlined),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, _nameCtrl.text.trim()), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, _nameCtrl.text.trim()),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -137,27 +185,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _snack('Please enter your full name.', error: true);
       return;
     }
-    final ok = await ref.read(authNotifierProvider.notifier).updateAccountName(newName);
+    final ok = await ref
+        .read(authNotifierProvider.notifier)
+        .updateAccountName(newName);
     if (!ok) {
       _snack("Couldn't save your name. Please try again.", error: true);
       return;
     }
     if (profile != null) {
       try {
-        await ref.read(profileNotifierProvider(userId).notifier).updateProfile(profile.copyWith(fullName: newName));
+        await ref
+            .read(profileNotifierProvider(userId).notifier)
+            .updateProfile(profile.copyWith(fullName: newName));
       } catch (_) {
         _snack("Couldn't save your name. Please try again.", error: true);
         return;
       }
     }
-    _snack('Name updated ✨');
+    _snack('Name updated');
   }
 
   @override
   Widget build(BuildContext context) {
     final authUser = ref.watch(authNotifierProvider).user;
     final userId = authUser?.id;
-    final profile = userId == null ? null : ref.watch(profileNotifierProvider(userId)).valueOrNull;
+    final profileState = userId == null
+        ? null
+        : ref.watch(profileNotifierProvider(userId));
+    final profile = profileState?.valueOrNull;
     final photoUrl = profile?.photoUrl ?? authUser?.avatarUrl;
     final name = (profile?.fullName?.trim().isNotEmpty ?? false)
         ? profile!.fullName!.trim()
@@ -165,7 +220,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? authUser!.fullName!.trim()
         : 'Your profile';
     final email = authUser?.email ?? '';
-    final isAdmin = email.toLowerCase() == ApiEndpoints.adminEmail.toLowerCase();
+    final isAdmin =
+        email.toLowerCase() == ApiEndpoints.adminEmail.toLowerCase();
     final themeMode = ref.watch(themeProvider);
     final notif = ref.watch(notificationNotifierProvider);
 
@@ -182,7 +238,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Semantics(header: true, child: Text('Profile', style: context.tt.headlineLarge)),
+                  child: Semantics(
+                    header: true,
+                    child: Text('Profile', style: context.tt.headlineLarge),
+                  ),
                 ),
                 const SFLogoMark(size: 34),
               ],
@@ -190,20 +249,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpace.lg),
           SFEntrance(
+            child: Text(
+              'A few thoughtful details make every pick feel more you.',
+              style: context.tt.bodyMedium?.copyWith(
+                color: context.sf.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          SFEntrance(
             index: 1,
             child: _ProfileCard(
               name: name,
               email: email,
               photoUrl: photoUrl,
               onEdit: () => context.push(RoutePaths.profileSetup),
-              onRename: userId == null ? null : () => _rename(userId, profile, name),
+              onRename: userId == null
+                  ? null
+                  : () => _rename(userId, profile, name),
             ),
           ),
           const SizedBox(height: AppSpace.md),
-          SFEntrance(
-            index: 2,
-            child: _StyleProfileCard(profile: profile, onEdit: () => context.push(RoutePaths.profileSetup)),
-          ),
+          if (profileState?.hasError ?? false)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const NoticeBanner(
+                    tone: NoticeTone.error,
+                    title: "Couldn't load your style profile",
+                    message:
+                        'Your saved details are not shown yet. Check your connection and try again.',
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: userId == null
+                          ? null
+                          : () => ref
+                                .read(profileNotifierProvider(userId).notifier)
+                                .loadProfile(),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Try again'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (profileState == null || profileState.hasValue)
+            SFEntrance(
+              index: 2,
+              child: _StyleProfileCard(
+                profile: profile,
+                onEdit: () => context.push(RoutePaths.profileSetup),
+              ),
+            )
+          else
+            const _ProfileLoadingCard(),
           const SizedBox(height: AppSpace.md),
           SettingsSection(
             title: 'Your colours',
@@ -214,13 +317,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 tint: context.sf.accentText,
                 title: 'Skin tone analyzer',
                 subtitle: 'Your shade, undertone and best colours',
-                onTap: userId == null ? null : () => _analyzeSkin(userId, profile),
+                onTap: userId == null
+                    ? null
+                    : () => _analyzeSkin(userId, profile),
               ),
             ],
           ),
           SettingsSection(
             title: 'Appearance',
-            index: 3,
+            index: 4,
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpace.md),
@@ -233,7 +338,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         icon: Icon(Icons.light_mode_outlined),
                         label: Text('Light'),
                       ),
-                      ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text('Dark')),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: Icon(Icons.dark_mode_outlined),
+                        label: Text('Dark'),
+                      ),
                       ButtonSegment(
                         value: ThemeMode.system,
                         icon: Icon(Icons.phone_android_rounded),
@@ -251,27 +360,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
+          // Zeno or Aiza (25 Nov 2026): Auto = Aiza for women, Zeno otherwise
+          const SettingsSection(
+            title: 'AI stylist',
+            index: 5,
+            children: [_StylistPicker()],
+          ),
           SettingsSection(
             title: 'Notifications',
-            index: 4,
+            index: 6,
             children: [
               SettingsTile(
                 icon: Icons.notifications_active_outlined,
                 tint: context.sf.accentText,
                 title: 'Notifications',
                 subtitle: 'Outfits ready, body analysis done, try-on results',
-                trailing: Switch.adaptive(value: notif.isEnabled, onChanged: _setNotifications),
+                trailing: Switch.adaptive(
+                  value: notif.isEnabled,
+                  onChanged: _setNotifications,
+                ),
                 onTap: () => _setNotifications(!notif.isEnabled),
               ),
               SettingsTile(
-                icon: Icons.auto_awesome_rounded,
+                icon: Icons.mood_rounded,
                 tint: context.cs.primary,
-                title: "Zayn's fun, roasts & chill",
-                subtitle: notif.funEnabled ? '3 a day. Your 1-tap answers train your picks.' : 'Off',
+                title: "Your stylist's fun, roasts & chill",
+                subtitle: notif.funEnabled
+                    ? '3 a day. Your 1-tap answers train your picks.'
+                    : 'Off',
                 trailing: Switch.adaptive(
                   value: notif.funEnabled && notif.isEnabled,
                   onChanged: notif.isEnabled
-                      ? (v) => ref.read(notificationNotifierProvider.notifier).setFunEnabled(v)
+                      ? (v) => ref
+                            .read(notificationNotifierProvider.notifier)
+                            .setFunEnabled(v)
                       : null,
                 ),
               ),
@@ -282,12 +404,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: !notif.dailyReminder
                     ? 'Off'
                     : notif.funEnabled
-                    ? "Zayn's morning nudge covers it"
+                    ? "Your stylist's morning nudge covers it"
                     : 'Every day at ${notif.reminderTime.format(context)}',
                 trailing: Switch.adaptive(
                   value: notif.dailyReminder && notif.isEnabled,
                   onChanged: notif.isEnabled
-                      ? (v) => ref.read(notificationNotifierProvider.notifier).setDailyReminder(v)
+                      ? (v) => ref
+                            .read(notificationNotifierProvider.notifier)
+                            .setDailyReminder(v)
                       : null,
                 ),
               ),
@@ -298,6 +422,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: notif.reminderTime.format(context),
                   onTap: () => _pickReminderTime(notif.reminderTime),
                 ),
+              // 3 Dec 2026: check on the phone that notifications really arrive
+              if (notif.isEnabled)
+                SettingsTile(
+                  icon: Icons.notifications_active_outlined,
+                  title: 'Send a test notification',
+                  subtitle: 'See that reminders reach your phone',
+                  onTap: () async {
+                    final ok = await ref.read(notificationNotifierProvider.notifier).sendTest();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(ok
+                          ? 'Sent! Check the top of your screen.'
+                          : 'Your phone is blocking SmartFit notifications. Allow them in the phone settings.'),
+                    ));
+                  },
+                ),
             ],
           ),
           if (notif.isEnabled && notif.permissionDenied)
@@ -307,18 +447,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 button: true,
                 label: 'Open notification settings',
                 child: GestureDetector(
-                  onTap: () => NotificationService.instance.openSystemSettings(),
+                  onTap: () =>
+                      NotificationService.instance.openSystemSettings(),
                   child: const NoticeBanner(
                     tone: NoticeTone.warning,
                     title: 'Notifications are blocked',
-                    message: 'Your phone is blocking SmartFit notifications. Tap here to allow them.',
+                    message:
+                        'Your phone is blocking SmartFit notifications. Tap here to allow them.',
                   ),
                 ),
               ),
             ),
           SettingsSection(
             title: 'Account',
-            index: 5,
+            index: 7,
             children: [
               SettingsTile(
                 icon: Icons.lock_outline_rounded,
@@ -351,7 +493,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           SFEntrance(
-            index: 6,
+            index: 8,
             child: SFButton(
               label: _signingOut ? 'Logging out…' : 'Log out',
               icon: Icons.logout_rounded,
@@ -363,6 +505,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: AppSpace.xl),
           const Center(child: SFTagline(fontSize: 13)),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileLoadingCard extends StatelessWidget {
+  const _ProfileLoadingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return SFEntrance(
+      index: 2,
+      child: SFGlassCard(
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                'Loading your saved style details…',
+                style: context.tt.bodyMedium?.copyWith(
+                  color: context.sf.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -394,14 +567,26 @@ class _ProfileCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.hotPink),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.pink,
+                ),
                 child: CircleAvatar(
                   radius: 32,
                   backgroundColor: context.cs.surface,
                   child: ClipOval(
                     child: hasPhoto
-                        ? SafeNetworkImage(imageUrl: photoUrl!.trim(), width: 64, height: 64, fit: BoxFit.cover)
-                        : Icon(Icons.person_rounded, size: 32, color: context.cs.primary),
+                        ? SafeNetworkImage(
+                            imageUrl: photoUrl!.trim(),
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                          )
+                        : Icon(
+                            Icons.person_rounded,
+                            size: 32,
+                            color: context.cs.primary,
+                          ),
                   ),
                 ),
               ),
@@ -410,11 +595,18 @@ class _ProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: context.tt.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      name,
+                      style: context.tt.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       email,
-                      style: context.tt.bodySmall?.copyWith(color: context.sf.textMuted),
+                      style: context.tt.bodySmall?.copyWith(
+                        color: context.sf.textMuted,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -430,7 +622,12 @@ class _ProfileCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpace.md),
-          SFButton(label: 'Edit profile', icon: Icons.tune_rounded, height: 48, onPressed: onEdit),
+          SFButton(
+            label: 'Edit profile',
+            icon: Icons.tune_rounded,
+            height: 48,
+            onPressed: onEdit,
+          ),
         ],
       ),
     );
@@ -445,7 +642,8 @@ class _StyleProfileCard extends StatelessWidget {
   final UserProfileModel? profile;
   final VoidCallback onEdit;
 
-  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  static String _cap(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   /// "Medium · warm undertone" once the analyzer (or the user) set the undertone.
   static String? _skinWithUndertone(UserProfileModel? p) {
@@ -458,10 +656,20 @@ class _StyleProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = profile;
-    String? num(double? v, String unit) => (v == null || v <= 0) ? null : '${v.round()} $unit';
-    final size = [num(p?.heightCm, 'cm'), num(p?.weightKg, 'kg')].whereType<String>().join(' · ');
+    String? num(double? v, String unit) =>
+        (v == null || v <= 0) ? null : '${v.round()} $unit';
+    final size = [
+      num(p?.heightCm, 'cm'),
+      num(p?.weightKg, 'kg'),
+    ].whereType<String>().join(' · ');
     final facts = <(IconData, String, String?)>[
-      (Icons.wc_rounded, 'Gender', p?.gender == null || p!.gender!.trim().isEmpty ? null : _cap(p.gender!.trim())),
+      (
+        Icons.wc_rounded,
+        'Gender',
+        p?.gender == null || p!.gender!.trim().isEmpty
+            ? null
+            : _cap(p.gender!.trim()),
+      ),
       (Icons.straighten_rounded, 'Height · weight', size.isEmpty ? null : size),
       (Icons.accessibility_new_rounded, 'Body type', p?.bodyType),
       (Icons.palette_outlined, 'Skin tone', _skinWithUndertone(p)),
@@ -470,7 +678,9 @@ class _StyleProfileCard extends StatelessWidget {
         facts.where((f) => f.$3 != null && f.$3!.trim().isNotEmpty).length +
         ((p?.stylePreferences.isNotEmpty ?? false) ? 1 : 0);
     final total = facts.length + 1;
-    final swatch = p?.skinTone == null ? null : AppColors.skinToneSwatches[p!.skinTone];
+    final swatch = p?.skinTone == null
+        ? null
+        : AppColors.skinToneSwatches[p!.skinTone];
 
     return SFGlassCard(
       child: Column(
@@ -479,9 +689,19 @@ class _StyleProfileCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Your style profile', style: context.tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                child: Text(
+                  'Your style profile',
+                  style: context.tt.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              Text('$known/$total', style: context.tt.labelMedium?.copyWith(color: context.sf.accentText)),
+              Text(
+                '$known/$total',
+                style: context.tt.labelMedium?.copyWith(
+                  color: context.sf.accentText,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpace.xs),
@@ -494,8 +714,9 @@ class _StyleProfileCard extends StatelessWidget {
                 value: known / total,
                 minHeight: 6,
                 backgroundColor: context.sf.surfaceSunken,
-                color: AppColors.neonGreen,
-                semanticsLabel: 'Style profile filled in', // the value is read as a percentage (must be a number)
+                color: AppColors.rose,
+                semanticsLabel:
+                    'Style profile filled in', // the value is read as a percentage (must be a number)
               ),
             ),
           ),
@@ -519,14 +740,19 @@ class _StyleProfileCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: swatch,
                         shape: BoxShape.circle,
-                        border: Border.all(color: context.sf.divider),
+                        border: Border.all(color: AppColors.ink, width: AppBorders.width),
                       ),
                     )
                   : null,
               onAdd: onEdit,
             ),
           const SizedBox(height: AppSpace.xs),
-          Text('Styles you love', style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted)),
+          Text(
+            'Styles you love',
+            style: context.tt.labelMedium?.copyWith(
+              color: context.sf.textMuted,
+            ),
+          ),
           const SizedBox(height: AppSpace.xs),
           if (p?.stylePreferences.isNotEmpty ?? false)
             Wrap(
@@ -535,17 +761,28 @@ class _StyleProfileCard extends StatelessWidget {
               children: [
                 for (final s in p!.stylePreferences.take(8))
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
-                      color: AppColors.hotPink.withValues(alpha: 0.10),
+                      color: AppColors.pink.withValues(alpha: 0.10),
                       borderRadius: AppRadius.pillAll,
                     ),
-                    child: Text(s, style: context.tt.labelMedium?.copyWith(color: context.sf.accentText)),
+                    child: Text(
+                      s,
+                      style: context.tt.labelMedium?.copyWith(
+                        color: context.sf.accentText,
+                      ),
+                    ),
                   ),
               ],
             )
           else
-            TextButton(onPressed: onEdit, child: const Text('Add the styles you love')),
+            TextButton(
+              onPressed: onEdit,
+              child: const Text('Add the styles you love'),
+            ),
         ],
       ),
     );
@@ -553,7 +790,13 @@ class _StyleProfileCard extends StatelessWidget {
 }
 
 class _FactRow extends StatelessWidget {
-  const _FactRow({required this.icon, required this.label, required this.value, required this.onAdd, this.leading});
+  const _FactRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onAdd,
+    this.leading,
+  });
 
   final IconData icon;
   final String label;
@@ -580,9 +823,78 @@ class _FactRow extends StatelessWidget {
               borderRadius: AppRadius.pillAll,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Text('Add', style: context.tt.labelLarge?.copyWith(color: context.sf.accentText)),
+                child: Text(
+                  'Add',
+                  style: context.tt.labelLarge?.copyWith(
+                    color: context.sf.accentText,
+                  ),
+                ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Settings → AI stylist: who greets the user in the chat and across the app.
+class _StylistPicker extends StatefulWidget {
+  const _StylistPicker();
+
+  @override
+  State<_StylistPicker> createState() => _StylistPickerState();
+}
+
+class _StylistPickerState extends State<_StylistPicker> {
+  StylistSetting _setting = StylistChoice.setting;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const ZaynAvatar(size: 44),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: ValueListenableBuilder<Stylist>(
+                  valueListenable: StylistChoice.current,
+                  builder: (context, s, _) => Text(
+                    'Your stylist: ${s.displayName}',
+                    style: context.tt.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<StylistSetting>(
+              segments: const [
+                ButtonSegment(value: StylistSetting.auto, label: Text('Auto')),
+                ButtonSegment(value: StylistSetting.zayn, label: Text('Zeno')),
+                ButtonSegment(value: StylistSetting.aiza, label: Text('Aiza')),
+              ],
+              selected: {_setting},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) {
+                HapticFeedback.selectionClick();
+                setState(() => _setting = s.first);
+                StylistChoice.choose(s.first);
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Auto: Aiza for women, Zeno for men.',
+            style: context.tt.bodySmall?.copyWith(color: context.sf.textMuted),
+          ),
         ],
       ),
     );

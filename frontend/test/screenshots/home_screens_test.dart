@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smartfit/shared_widgets/sf_brand.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smartfit/core/providers/supabase_provider.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
@@ -51,6 +52,13 @@ void main() {
         trendingPicksProvider.overrideWith((ref) async => [for (final s in sampleWardrobe(now)) s.product]),
         wardrobeNotifierProvider.overrideWith((ref) => FakeWardrobe(const [])),
       ]);
+      // the logo and the stylist's picture, decoded before the shot (otherwise the first frames show empty tiles)
+      final at = tester.element(find.byType(HomeDashboardScreen));
+      await tester.runAsync(() async {
+        await precacheImage(const AssetImage(SFLogoMark.asset), at);
+        await precacheImage(const AssetImage('assets/mascot/v3/avatar_zeno.webp'), at);
+        await precacheImage(const AssetImage('assets/mascot/v3/avatar_aiza.webp'), at);
+      });
       await pumpFrames(tester, const Duration(seconds: 3));
       await saveScreenshot(tester, 'home_top_${mode.name}');
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));

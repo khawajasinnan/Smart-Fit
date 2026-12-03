@@ -23,6 +23,12 @@ export function Catalog() {
     [term, retailer, slot, page],
   );
   const { busy, run } = useAction();
+  // every store, by name, with how many products it has (1 Dec 2026: only two were offered)
+  const names = data?.retailer_names ?? {};
+  const counts = data?.by_retailer ?? {};
+  const stores = Object.keys(counts).filter((r) => counts[r] > 0 || r === retailer)
+    .sort((a, b) => (names[a] ?? a).localeCompare(names[b] ?? b));
+  const total = Object.values(counts).reduce((s, n) => s + n, 0);
 
   const remove = async () => {
     if (!deleting) return;
@@ -37,7 +43,7 @@ export function Catalog() {
       <div className="page-head">
         <div>
           <h1>Catalog</h1>
-          <p>{data ? Object.entries(data.by_retailer).map(([r, n]) => `${n} ${r}`).join(' · ') : 'Fashion items users are recommended.'}</p>
+          <p>{data ? `${total.toLocaleString()} products from ${stores.length} stores` : 'Fashion items users are recommended.'}</p>
         </div>
         <div className="row">
           <button className="btn" onClick={() => setImporting(true)}>Import CSV</button>
@@ -48,7 +54,8 @@ export function Catalog() {
         <input className="input search" type="search" placeholder="Search name, category or id" value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search products" />
         <select className="select" value={retailer} onChange={(e) => { setRetailer(e.target.value); setPage(1); }} aria-label="Retailer">
-          <option value="">All retailers</option><option value="outfitters">Outfitters</option><option value="breakout">Breakout</option>
+          <option value="">All retailers</option>
+          {stores.map((r) => <option key={r} value={r}>{names[r] ?? r} ({counts[r] ?? 0})</option>)}
         </select>
         <select className="select" value={slot} onChange={(e) => { setSlot(e.target.value); setPage(1); }} aria-label="Try-on slot">
           <option value="">All slots</option><option value="upper">Upper</option><option value="lower">Lower</option><option value="dress">Dress</option>
@@ -90,7 +97,7 @@ export function Catalog() {
       </div>
       {data && <Pager page={page} pageSize={PAGE_SIZE} total={data.total} onPage={setPage} />}
 
-      {editing && <ProductDialog product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={reload} />}
+      {editing && <ProductDialog product={editing === 'new' ? undefined : editing} stores={names} onClose={() => setEditing(null)} onSaved={reload} />}
       {importing && <ImportCsvDialog onClose={() => setImporting(false)} onDone={reload} />}
       {deleting && (
         <Modal title="Remove product" onClose={() => setDeleting(null)} footer={<>

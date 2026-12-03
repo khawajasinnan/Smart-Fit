@@ -107,7 +107,7 @@ def placement(face: tuple[float, float, float, float], img_w: int, img_h: int, c
     return None
 
 
-def head_pose(points: list[tuple[float, float]]) -> str | None:
+def head_pose(points: list[tuple[float, float]], max_tilt: float = MAX_TILT_DEG) -> str | None:
     """dlib 5-point landmarks (two corners of each eye, then the bottom of the
     nose) -> HEAD_TILTED / FACE_TURNED / None."""
     if len(points) != 5:
@@ -119,7 +119,7 @@ def head_pose(points: list[tuple[float, float]]) -> str | None:
     if eye_dist <= 0:
         return "FACE_TURNED"
     tilt = math.degrees(math.atan2(right[1] - left[1], right[0] - left[0]))
-    if abs(tilt) > MAX_TILT_DEG:
+    if abs(tilt) > max_tilt:
         return "HEAD_TILTED"
     # the nose's sideways offset from the eye midpoint, measured along the eye line
     mid = ((left[0] + right[0]) / 2, (left[1] + right[1]) / 2)
@@ -209,7 +209,9 @@ class FaceGate:
             shape = self._landmarks(crop, best)
         return [(x0 + shape.part(i).x / scale, y0 + shape.part(i).y / scale) for i in range(shape.num_parts)]
 
-    def check(self, img_bgr: np.ndarray, circle: Circle | None) -> GateResult:
+    def check(self, img_bgr: np.ndarray, circle: Circle | None, max_tilt: float = MAX_TILT_DEG) -> GateResult:
+        """`max_tilt`: the eye line's allowed slope (3 Dec 2026: an uploaded photo drawn by Qwen may lean more
+        than the live camera guide allows; Qwen redraws the head whatever its angle)."""
         img_h, img_w = img_bgr.shape[:2]
         faces = self._faces.detect(img_bgr)
         if not faces:
@@ -222,7 +224,7 @@ class FaceGate:
         if problem:
             return _fail(problem, box)
         points = self._dlib_points(img_bgr, (f.x, f.y, f.w, f.h))
-        problem = head_pose(points) if points is not None else "FACE_TURNED"
+        problem = head_pose(points, max_tilt) if points is not None else "FACE_TURNED"
         if problem:
             return _fail(problem, box)
         problem, sharpness, brightness = light_and_focus(img_bgr, (f.x, f.y, f.w, f.h), eye_strip(points))

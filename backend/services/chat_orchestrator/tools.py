@@ -75,3 +75,27 @@ def parse_reply(raw: str) -> tuple[str, dict[str, Any] | None, str | None]:
     display = CLEANUP.sub("", display).strip()
     display = TAG_FRAGMENT.sub("", display).strip()
     return display, search, search_raw
+
+
+# An app-help question whose answer came back without its [SMARTFIT_OPEN] tag (Gemini leaves it out
+# now and then: the E2E run of 22 Nov 2026 got the right steps but no "Open Virtual Try-On" button).
+# Only a clear "where is / how do I / can't find" question that names one screen gets the button.
+_HELP_ASK = re.compile(
+    r"\b(where|how\s+(do|can|to)|can'?t\s+find|cannot\s+find|not\s+finding|kahan|kahaan|kaise|kesay|kaisay|"
+    r"nahi\s+mil|nahin\s+mil|dhoond)\b", re.I)
+_HELP_SCREENS = (
+    ("tryon", re.compile(r"\btry[\s-]?on\b|\btryon\b", re.I)),
+    ("hairstyle", re.compile(r"\bhair\s*style|\bhairstyles?\b|\bhaircut", re.I)),
+    ("wardrobe", re.compile(r"\bwardrobe\b|\bsaved\s+(items|outfits|looks)\b", re.I)),
+    ("privacy", re.compile(r"\bdelete\s+(my\s+)?account\b|\bdeactivate\b|\bprivacy\b", re.I)),
+    ("edit_profile", re.compile(r"\b(edit|change|update)\s+(my\s+)?(profile|measurements|photo)\b", re.I)),
+)
+
+
+def infer_open(message: str) -> str | None:
+    """The screen a plain app-help question is about, when the model's answer lacked its tag; None
+    for anything else (a style or product request never gets a button)."""
+    if not _HELP_ASK.search(message or ""):
+        return None
+    hits = [screen for screen, rx in _HELP_SCREENS if rx.search(message)]
+    return hits[0] if len(hits) == 1 else None

@@ -175,3 +175,70 @@ def test_endpoint_rejects_a_broken_image(client, monkeypatch):
     monkeypatch.setattr(main, "_hrnet", FakeHRNet([None] * 17))
     res = client.post("/pose/check", json={"image_base64": base64.b64encode(b"not an image").decode()})
     assert res.status_code == 422 and res.json()["error"]["code"] == "INVALID_IMAGE"
+
+
+# ── Profile photo check (1 Dec 2026): head to knees, face visible, then analysed ──
+
+from services.cv_analysis.person_check import check_profile_photo  # noqa: E402
+
+
+def profile(keypoints, people=1, face=True):
+    return check_profile_photo(keypoints, people, face, 768, 1024)
+
+
+def test_profile_photo_head_to_knees_with_a_face_passes():
+    assert profile(kps()).ok
+    assert profile(kps(drop=("left_ankle", "right_ankle"))).ok  # feet may be cut off
+
+
+def test_profile_photo_refusals_name_the_problem():
+    assert profile(kps(), people=2).code == "MULTIPLE_PEOPLE"
+    assert profile([None] * 17, people=0).code == "NO_PERSON"
+    assert profile(kps(), face=False).code == "NO_FACE"  # back to the camera, mask, too dark
+    waist_up = profile(kps(drop=("left_knee", "right_knee", "left_ankle", "right_ankle")))
+    assert waist_up.code == "BODY_CUT_OFF" and "knees" in waist_up.message
+    headless = profile(kps(drop=("nose", "left_eye", "right_eye")))
+    assert headless.code == "BODY_CUT_OFF" and "your photo" in headless.message
+
+
+class FakeFaceDetector:
+    def __init__(self, faces):
+        self.faces = faces
+
+    def detect(self, _img):
+        return self.faces
+
+    def close(self):
+        pass
+
+
+def test_profile_endpoint_refuses_without_analysing(client, monkeypatch):
+    person = [LandmarkPoint(0.5, 0.5, 0, 0.9)] * 33
+    monkeypatch.setattr(main, "_pose", FakePose([person, person]))
+    monkeypatch.setattr(main, "_faces", FakeFaceDetector([]))
+    monkeypatch.setattr(main, "_hrnet", FakeHRNet(kps()))
+    res = client.post("/profile-photo/check", json={"image_base64": _jpeg_b64()})
+    body = res.json()
+    assert res.status_code == 200
+    assert body["ok"] is False and body["code"] == "MULTIPLE_PEOPLE" and body["analysis"] is None
+
+
+def test_profile_endpoint_analyses_a_good_photo(client, monkeypatch):
+    from services.cv_analysis.face import FaceBox
+
+    analysed = []
+    monkeypatch.setattr(main, "_pose", FakePose([[LandmarkPoint(0.5, 0.5, 0, 0.9)] * 33]))
+    monkeypatch.setattr(main, "_faces", FakeFaceDetector([FaceBox(x=340, y=60, w=90, h=90, score=0.95)]))
+    monkeypatch.setattr(main, "_hrnet", FakeHRNet(kps()))
+    monkeypatch.setattr(main, "analyze_for_app", lambda img, req, *_: analysed.append(req)
+                        or main.CvAnalysisResponse(success=True, body_shape="Hourglass"))
+    res = client.post("/profile-photo/check",
+                      json={"image_base64": _jpeg_b64(), "gender": "Female", "height_cm": 160})
+    body = res.json()
+    assert body["ok"] is True and body["analysis"]["body_shape"] == "Hourglass"
+    assert analysed[0].gender == "Female" and analysed[0].height_cm == 160
+
+
+def test_profile_endpoint_without_models_is_503(client, monkeypatch):
+    monkeypatch.setattr(main, "_hrnet", None)
+    assert client.post("/profile-photo/check", json={"image_base64": _jpeg_b64()}).status_code == 503

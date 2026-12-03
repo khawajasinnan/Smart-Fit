@@ -46,6 +46,15 @@ async def analyze_body(request: Request, user: AuthUser | None = Depends(get_opt
     return await _analyze(request, user)
 
 
+@router.post("/profile/photo-check", dependencies=[Depends(rate_limit("cv"))],
+             responses={422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
+async def profile_photo_check(request: Request, user: AuthUser = Depends(require_user)) -> Response:
+    """Profile photo check (1 Dec 2026): one real person, face visible, head to knees; a usable
+    photo comes back with its body analysis (shape, measurements, skin tone)."""
+    return await forward(request, settings.cv_analysis_url, "/profile-photo/check", service="photo check",
+                         user=user, timeout=45)
+
+
 @router.post("/skin-tone/analyze", dependencies=[Depends(rate_limit("cv"))],
              responses={422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
 async def skin_tone_analyze(request: Request, user: AuthUser = Depends(require_user)) -> Response:

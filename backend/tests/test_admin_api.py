@@ -67,6 +67,8 @@ class FakeSupabase:
         self.removed: dict[str, list[str]] = {}
         self.deleted_users: list[str] = []
         self.calls: list[str] = []
+        self.retrains: list[str] = []
+        self.tryon_feedback: list[dict] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         path = req.url.path
@@ -103,6 +105,11 @@ class FakeSupabase:
             if "count=exact" in req.headers.get("prefer", ""):
                 return httpx.Response(200, json=rows[:1], headers={"content-range": f"0-0/{len(rows)}"})
             return httpx.Response(200, json=rows)
+        if path == "/ml/retrain" and req.method == "POST":  # a service's "Retrain now"
+            self.retrains.append(req.url.host)
+            return httpx.Response(202, json={"started": True, "running": True})
+        if path == "/rest/v1/user_feedback" and self.tryon_feedback:
+            return httpx.Response(200, json=self.tryon_feedback)
         if path.startswith("/rest/v1/"):
             if "count=exact" in req.headers.get("prefer", ""):
                 return httpx.Response(200, json=[], headers={"content-range": "*/0"})
@@ -130,7 +137,7 @@ def _headers(sub, email):
 
 
 USER = _headers(USER_ID, "user@example.com")
-ADMIN = _headers(ADMIN_ID, "admin@smartfit.pk")
+ADMIN = _headers(ADMIN_ID, "smartfit.pk1@gmail.com")
 
 
 # ── SFR-008: delete my account ──────────────────────────────────────────────
@@ -217,4 +224,30 @@ def test_admin_ml_status_is_admin_only_and_never_fails(api):
     c, _ = api
     assert c.get("/api/v1/admin/ml", headers=USER).status_code == 403
     res = c.get("/api/v1/admin/ml", headers=ADMIN)
-    assert res.status_code == 200 and set(res.json()) == {"recommendation", "scoring"}
+    assert res.status_code == 200 and set(res.json()) == {"recommendation", "scoring", "tryon"}
+
+
+def test_tryon_feedback_summary_counts_problems_and_what_can_be_trained_on():
+    rows = [{"feedback_data": d} for d in (
+        {"kind": "tryon", "rating": 5, "problems": [], "consent": True, "training": {"garment": "g"}},
+        {"kind": "tryon", "rating": 4, "problems": ["blurry"], "consent": True, "training": {"garment": "g"}},
+        {"kind": "tryon", "rating": 2, "problems": ["background", "face"], "consent": False, "training": None},
+        {"kind": "look", "rating": 1},  # a look score rating, not a try-on
+    )]
+    s = ad.tryon_feedback_summary(rows)
+    assert s["ratings"] == 3 and s["average"] == 3.67
+    assert s["problems"]["background"] == 1 and s["problems"]["face"] == 1 and s["problems"]["blurry"] == 1
+    assert s["consented"] == 2 and s["ready_for_training"] == 1 and s["hard_cases"] == 1
+    assert ad.tryon_feedback_summary([])["average"] is None
+
+
+def test_admin_ml_shows_tryon_feedback_and_retrain_now_is_admin_only(api):
+    c, fake = api
+    fake.tryon_feedback = [{"feedback_data": {"kind": "tryon", "rating": 5, "problems": [], "consent": True,
+                                              "training": {"garment": "g"}}}]
+    assert c.get("/api/v1/admin/ml", headers=ADMIN).json()["tryon"]["ready_for_training"] == 1
+    assert c.post("/api/v1/admin/ml/retrain", json={"target": "scoring"}, headers=USER).status_code == 403
+    res = c.post("/api/v1/admin/ml/retrain", json={"target": "scoring"}, headers=ADMIN)
+    assert res.status_code == 202 and res.json() == {"target": "scoring", "started": True, "running": True}
+    assert c.post("/api/v1/admin/ml/retrain", json={"target": "everything"}, headers=ADMIN).status_code == 422
+    assert len(fake.retrains) == 1

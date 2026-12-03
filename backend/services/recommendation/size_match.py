@@ -20,27 +20,18 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from shared.brands import normalize_gender
 from shared.schemas.recommendation import UserProfileInput
-from shared.size_estimate import estimate_size, letter_sizes
+from shared.size_estimate import letter_sizes, standard_size
 from shared.size_fit import SizeFit, clean_body, size_fit
 
 
 def user_letter_size(profile: UserProfileInput, requested: str | None = None) -> str | None:
-    """The size asked for in the chat, else the size the user says they buy, else the one
-    their measurements give (None with none of these)."""
+    """The size asked for in the chat, else the user's standard size (shared/size_estimate.py
+    standard_size, the same as the try-on's); None with nothing to go on."""
     if requested:
         return next(iter(letter_sizes(requested)), requested.strip().upper())
-    if profile.usual_size and letter_sizes(profile.usual_size):
-        return next(iter(letter_sizes(profile.usual_size)))
-    has_body = any(v and v > 0 for v in (profile.chest_cm, profile.waist_cm, profile.hip_cm))
-    has_bmi = bool(profile.height_cm and profile.weight_kg)
-    if not (has_body or has_bmi):
-        return None
-    gender = "female" if normalize_gender(profile.gender) == "female" else "male"
-    label, source = estimate_size({}, gender, profile.chest_cm or None, profile.height_cm, profile.weight_kg,
-                                  profile_waist=profile.waist_cm or None, profile_hip=profile.hip_cm or None)
-    return None if source == "default_fallback" else label
+    return standard_size(profile.gender, profile.usual_size, profile.chest_cm, profile.waist_cm, profile.hip_cm,
+                         profile.height_cm, profile.weight_kg)
 
 
 def body_of(profile: UserProfileInput) -> dict[str, float]:

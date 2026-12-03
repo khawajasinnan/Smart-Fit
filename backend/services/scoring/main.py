@@ -34,7 +34,7 @@ from services.scoring.hints import comments, hints, overall_comment
 from services.scoring.look_model import FEATURES, LookValidator, to_row
 from services.scoring.look_model import MODEL_DIR as LOOK_MODEL_DIR
 from shared.model_registry import file_stamp, read_history
-from shared.retrain_scheduler import retrain_loop
+from shared.retrain_scheduler import ManualRetrain, retrain_loop
 
 logger = logging.getLogger("smartfit.scoring")
 
@@ -72,6 +72,16 @@ app = create_service_app(
 )
 
 
+_manual_retrain = ManualRetrain("services.scoring.feedback_retrain")
+
+
+@app.post("/ml/retrain", status_code=202)
+async def retrain_now() -> dict:
+    """The admin panel's "Retrain now" (through the gateway, admins only)."""
+    started = _manual_retrain.start()
+    return {"started": started, "running": True}
+
+
 @app.get("/ml/status")
 async def ml_status() -> dict:
     """The live look model, the formula weights and the last self-learning attempts."""
@@ -84,6 +94,7 @@ async def ml_status() -> dict:
         "weights": load_weights(),
         "auto_retrain_every_hours": settings.auto_retrain_hours,
         "min_new_ratings": settings.auto_retrain_min_look_ratings,
+        "retrain_running": _manual_retrain.running,
         "history": read_history(LOOK_MODEL_DIR),
     }
 
@@ -103,6 +114,8 @@ class LookProfile(BaseModel):
     skin_tone: str | None = None
     skin_undertone: Literal["warm", "cool", "neutral"] | None = None  # skin tone analyzer (21 Nov 2026)
     body_type: str | None = None
+    height_cm: float | None = Field(None, gt=0, lt=300)  # for the length tips (23 Nov 2026)
+    weight_kg: float | None = Field(None, gt=0, lt=500)
     style_preferences: list[str] = Field(default_factory=list, max_length=20)
     preferred_colors: list[str] = Field(default_factory=list, max_length=20)
 
@@ -172,17 +185,16 @@ class FeedbackResponse(BaseModel):
 
 
 def _validation_note(score: float, predicted: float, agrees: bool, effects: dict[str, float]) -> str:
+    # 29 Nov 2026 (user): no second number next to the score, it read as two different scores
     if agrees:
-        return "A second AI model (Random Forest) independently agrees with this score."
+        return "Double-checked by a second AI model: it agrees with this score."
     lowest = min(effects, key=effects.get) if effects else None
     highest = max(effects, key=effects.get) if effects else None
     if predicted < score and lowest:
-        return (f"A second AI model rates it lower ({round(predicted)}), "
-                f"mainly because of {LABELS[lowest].lower()}.")
+        return f"Double-checked by a second AI model: {LABELS[lowest].lower()} is the part to improve."
     if highest:
-        return (f"A second AI model rates it higher ({round(predicted)}), "
-                f"mainly thanks to {LABELS[highest].lower()}.")
-    return f"A second AI model rates it {round(predicted)}."
+        return f"Double-checked by a second AI model: it likes the {LABELS[highest].lower()} even more."
+    return "Double-checked by a second AI model."
 
 
 @app.post("/score", response_model=ScoreResponse, responses={422: {"model": ErrorEnvelope}})

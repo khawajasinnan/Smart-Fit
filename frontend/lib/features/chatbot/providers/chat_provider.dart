@@ -1,3 +1,4 @@
+import 'package:smartfit/core/utils/standard_size.dart';
 import 'package:smartfit/core/notifications/notification_service.dart';
 import 'package:smartfit/features/chatbot/data/models/app_screen_link.dart';
 import 'package:smartfit/core/providers/notification_provider.dart';
@@ -14,6 +15,8 @@ import 'package:smartfit/features/recommendation/data/services/scraper_api_servi
 import 'package:smartfit/features/recommendation/providers/loved_fits_provider.dart';
 import 'package:smartfit/features/recommendation/providers/taste_feedback_provider.dart';
 import 'package:smartfit/features/recommendation/taste_profile.dart';
+import 'package:smartfit/shared_widgets/stylist/stylist_choice.dart';
+import 'package:smartfit/features/chatbot/occasion_memory.dart';
 import 'package:uuid/uuid.dart';
 
 class PendingChatImage {
@@ -42,6 +45,18 @@ class _PendingSearchConfirmation {
     required this.profileSize,
     required this.requestedSize,
   });
+}
+
+/// A different occasion was named while one is saved: the stylist asked whether to change it, and
+/// the message waits for the answer (30 Nov 2026, the user's choice: ask before changing).
+class _PendingOccasionChange {
+  const _PendingOccasionChange({required this.from, required this.to, required this.text});
+
+  final String from;
+  final String to;
+
+  /// The user's message, answered once they choose.
+  final String text;
 }
 
 class _PendingCultureConfirmation {
@@ -134,24 +149,8 @@ Map<String, dynamic>? _moderationMetadata(String text) {
   };
 }
 
-String? _normalizeRequestedSize(String text) {
-  final normalized = text.toLowerCase();
-  final patterns = <String, List<String>>{
-    'XS': ['extra small', 'x-small', 'xs'],
-    'S': ['small', ' size s', ' s size', ' s '],
-    'M': ['medium', ' size m', ' m size', ' m '],
-    'L': ['large', ' size l', ' l size', ' l '],
-    'XL': ['extra large', 'x-large', 'xl'],
-    'XXL': ['double xl', '2xl', 'xxl'],
-    'XXXL': ['triple xl', '3xl', 'xxxl'],
-    '4XL': ['4xl', 'xxxxl'],
-  };
-  final padded = ' $normalized ';
-  for (final entry in patterns.entries) {
-    if (entry.value.any((p) => padded.contains(p))) return entry.key;
-  }
-  return null;
-}
+/// The size named in the user's words, read as the backend reads it ("3 XL" -> 3XL, never XL).
+String? _normalizeRequestedSize(String text) => sizeInText(text);
 
 bool _isConfirmation(String text) {
   final normalized = text.toLowerCase();
@@ -162,11 +161,9 @@ bool _isConfirmation(String text) {
     'ok',
     'okay',
     'use chat',
-    'large',
-    'xl',
-    'small',
-    'medium',
-  ].any(normalized.contains);
+  ].any(normalized.contains) ||
+      // Roman Urdu yes, as whole words ("ji" must not match "jis"); a typed size is read by _normalizeRequestedSize
+      RegExp(r'\b(?:haan|han|ji|jee|theek|thik|bilkul)\b').hasMatch(normalized);
 }
 
 bool _wantsProfileSize(String text) {
@@ -210,6 +207,15 @@ String userTurnsSinceLastResults(List<ChatMessageModel> messages) {
       .join('\n');
 }
 
+/// Every product this chat has shown so far, oldest first, once each: sent with the next search so
+/// a repeated request ("more crop tops") brings new ones first (24 Nov 2026).
+List<String> shownInChat(List<ChatMessageModel> messages) => [
+  ...{
+    for (final m in messages)
+      for (final p in m.products) p.key,
+  },
+];
+
 String _buildChatContext(List<ChatMessageModel> messages) {
   final recent = messages
       .where((m) => m.content.trim().isNotEmpty)
@@ -236,6 +242,8 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
   bool _isLoadingSessions = false;
   _PendingSearchConfirmation? _pendingSearchConfirmation;
   _PendingCultureConfirmation? _pendingCultureConfirmation;
+  _PendingOccasionChange? _pendingOccasion;
+  String? _occasion; // this chat's occasion label (occasion_memory.dart)
   bool? _culturalOnlyPreference; // null = unasked, true = cultural only, false = overall
   String? _scanContext; // latest body & face scan in this chat, briefed to the stylist
   List<ChatSessionModel> _sessions = [];
@@ -246,6 +254,12 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
   bool get isSearching => _isSearching;
   bool get isLoadingSessions => _isLoadingSessions;
   String? get sessionId => _sessionId;
+
+  /// This chat's saved occasion ("Party / Event"), or null.
+  String? get occasion => _occasion;
+
+  /// True while the stylist waits for "change the occasion?" (Yes / No).
+  bool get awaitingOccasionAnswer => _pendingOccasion != null;
   List<ChatSessionModel> get sessions => _sessions;
 
   /// [announce] false: the screen greets the user itself (by name, aloud).
@@ -254,6 +268,8 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
     _culturalOnlyPreference = null;
     _pendingCultureConfirmation = null;
     _pendingSearchConfirmation = null;
+    _pendingOccasion = null;
+    _occasion = null;
     _scanContext = null;
     // Try to create DB session, but don't crash if it fails
     try {
@@ -269,8 +285,9 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
       id: const Uuid().v4(),
       sessionId: _sessionId!,
       role: 'assistant',
+      // shown under "Hey there! I'm <stylist>, your SmartFit Stylist!" (StylistGreetingCard, 25 Nov 2026)
       content:
-          "Hello! Main hoon Zayn, aapka SmartFit AI Stylist. Aap mujhse kisi bhi outfit, styling tips, ya shopping ke baare mein pooch sakte hain. Apni photo bheinjen fit check ke liye, ya bataen aaj aapko kis type ka look chahiye!",
+          "Let's find your perfect outfit together. Pehle bataen, kis occasion ke liye? Ya apni photo bhejen fit check ke liye, ya jo chahen likh dein.",
       createdAt: DateTime.now(),
     );
     state = [welcome];
@@ -303,6 +320,8 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
       } else {
         state = messages;
         _scanContext = _latestScan(messages)?.stylistContext;
+        _occasion = savedOccasion(messages.map((m) => m.metadata));
+        _pendingOccasion = null;
       }
     } catch (e) {
       debugPrint('Failed to load chat messages: $e');
@@ -339,7 +358,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
     }
   }
 
-  /// Zayn, the mascot, reacts to what just happened in the chat (spec §23.14).
+  /// Zeno, the mascot, reacts to what just happened in the chat (spec §23.14).
   /// The learned taste profile (spec §23.15); never breaks the chat.
   Map<String, dynamic>? _taste() {
     try {
@@ -351,6 +370,9 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
   }
 
   String _tasteText() => tasteProfileText(_taste());
+
+  /// Urdu verbs follow the stylist: Aiza says "rahi/saki", Zeno "raha/saka".
+  static bool get _isAiza => StylistChoice.current.value == Stylist.aiza;
 
   void _zayn(ZaynMood mood, {String? quip, Duration? hold = ZaynController.defaultHold}) {
     try {
@@ -387,6 +409,52 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
     } catch (e) {
       debugPrint('Failed to save body scan message: $e');
     }
+  }
+
+  /// Saves [label] as this chat's occasion (a card tapped, the chip changed, or named in a message)
+  /// with a small note in the chat, so it is remembered after a restart and in History.
+  Future<void> setOccasion(String label) async {
+    if (label == _occasion) return;
+    if (_sessionId == null) await startSession();
+    _occasion = label;
+    final note = ChatMessageModel(
+      id: const Uuid().v4(),
+      sessionId: _sessionId!,
+      role: 'assistant',
+      content: 'Occasion saved: $label',
+      metadata: {'type': occasionNoteType, 'occasion': label},
+      createdAt: DateTime.now(),
+    );
+    state = [...state, note];
+    try {
+      await _repo.sendMessage(note);
+    } catch (e) {
+      debugPrint('Failed to save the occasion note: $e');
+    }
+  }
+
+  /// The answer to "Change the occasion from X to Y?" (the buttons, or "yes"/"no" typed). The held
+  /// message is then answered with the occasion the user chose.
+  Future<void> answerOccasionChange(bool change) async {
+    final pending = _pendingOccasion;
+    if (pending == null) return;
+    _pendingOccasion = null;
+    if (change) {
+      await setOccasion(pending.to);
+    } else {
+      final keep = ChatMessageModel(
+        id: const Uuid().v4(),
+        sessionId: _sessionId!,
+        role: 'assistant',
+        content: 'Theek hai, occasion ${pending.from} hi rehta hai.',
+        createdAt: DateTime.now(),
+      );
+      state = [...state, keep];
+      try {
+        await _repo.sendMessage(keep);
+      } catch (_) {}
+    }
+    await _reply(pending.text);
   }
 
   Future<void> sendMessage(
@@ -457,6 +525,40 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
       } catch (_) {}
       await loadSessions();
       return;
+    }
+
+    // ── The chat's occasion (30 Nov 2026) ──
+    if (_pendingOccasion != null && images.isEmpty) {
+      final answer = yesOrNo(messageText);
+      if (answer != null) {
+        await answerOccasionChange(answer);
+        await loadSessions();
+        return;
+      }
+      _pendingOccasion = null; // they moved on without answering: keep the saved occasion
+    }
+    final named = detectOccasion(messageText);
+    if (named != null && _pendingCultureConfirmation == null && _pendingSearchConfirmation == null) {
+      if (_occasion == null) {
+        await setOccasion(named.label);
+      } else if (named.label != _occasion && images.isEmpty) {
+        _pendingOccasion = _PendingOccasionChange(from: _occasion!, to: named.label, text: messageText);
+        final ask = ChatMessageModel(
+          id: const Uuid().v4(),
+          sessionId: _sessionId!,
+          role: 'assistant',
+          content: 'Change the occasion from $_occasion to ${named.label}?',
+          metadata: {'type': occasionChangeType, 'from': _occasion, 'to': named.label},
+          createdAt: DateTime.now(),
+        );
+        state = [...state, ask];
+        _zayn(ZaynMood.thinking, quip: 'Occasion badal dein?');
+        try {
+          await _repo.sendMessage(ask);
+        } catch (_) {}
+        await loadSessions();
+        return;
+      }
     }
 
     if (_pendingCultureConfirmation != null && images.isEmpty) {
@@ -555,6 +657,12 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
       }
     }
 
+    await _reply(messageText, images: images);
+  }
+
+  /// The stylist's answer to [messageText] (Gemini via the backend), then a product search when it
+  /// asks for one. The saved occasion goes with every request.
+  Future<void> _reply(String messageText, {List<PendingChatImage> images = const []}) async {
     // Get Gemini AI response with learned feedback from Loved Fits
     _isTyping = true;
     state = [...state]; // trigger rebuild for typing indicator
@@ -565,6 +673,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
       lovedNotifier.getLearnedPreferencesContext(),
       _tasteText(),
       ?_scanContext,
+      if (_occasion != null) occasionContext(_occasion!),
     ].where((c) => c.trim().isNotEmpty).join('\n\n');
 
     final reply = await _repo.getAiResponse(
@@ -583,7 +692,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
     if (reply.isError) {
       _zayn(ZaynMood.confused, quip: 'Hmm, connection mein masla hai. Phir try karein?');
     } else {
-      // A product search (if any) switches Zayn to "thinking" next; if the
+      // A product search (if any) switches Zeno to "thinking" next; if the
       // search asks a question first, the reply's mood stays and times out.
       _zayn(ZaynMood.fromName(reply.mood) ?? ZaynMood.happy);
     }
@@ -631,6 +740,11 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
     try {
       dynamicPrefs = jsonDecode(triggerJson) as Map<String, dynamic>;
       debugPrint('[ChatProvider] Search trigger detected: $dynamicPrefs');
+      // the chat's saved occasion when the stylist didn't name one for this search
+      final saved = occasionByLabel(_occasion);
+      if (saved != null && '${dynamicPrefs['occasion'] ?? ''}'.trim().isEmpty) {
+        dynamicPrefs['occasion'] = saved.searchKey;
+      }
     } catch (e) {
       debugPrint('[ChatProvider] Failed to parse search trigger JSON: $e');
       return;
@@ -700,7 +814,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
 
     _isSearching = true;
     state = [...state]; // trigger rebuild for searching indicator
-    _zayn(ZaynMood.thinking, quip: 'Pakistani stores check kar raha hoon...', hold: null);
+    _zayn(ZaynMood.thinking, quip: 'Pakistani stores check kar ${_isAiza ? 'rahi' : 'raha'} hoon...', hold: null);
 
     try {
       final response = await _repo.searchProducts(
@@ -711,6 +825,8 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
         chatContext: userTurnsSinceLastResults(state),
         dynamicPrefs: dynamicPrefs,
         taste: _taste(),
+        // a second "crop tops" in this chat shows different ones (24 Nov 2026)
+        excludeIds: shownInChat(state),
       );
 
       _isSearching = false;
@@ -762,7 +878,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
         state = [...state, productMsg];
         _zayn(ZaynMood.excited);
         try {
-          // remembered for Zayn's "did you like it?" notifications
+          // remembered for Zeno's "did you like it?" notifications
           await _ref.read(tasteFeedbackProvider.notifier).recordShown(finalResponse.products);
         } catch (_) {}
         try {
@@ -771,7 +887,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
         final count = finalResponse.products.length;
         _ref.read(notificationNotifierProvider.notifier).notify(
               NotificationKind.recommendationsReady,
-              title: 'Your outfits are ready 👗',
+              title: 'Your outfits are ready',
               body: '$count ${count == 1 ? 'pick' : 'picks'} matched your profile. Tap to see them.',
               route: '/chat',
             );
@@ -783,7 +899,7 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
           role: 'assistant',
           content: response.message.isNotEmpty
               ? response.message
-              : "I searched the top Pakistani stores but couldn't find an exact match right now. Try describing a different style or garment type! 🔄",
+              : "I searched the top Pakistani stores but couldn't find an exact match right now. Try describing a different style or garment type!",
           createdAt: DateTime.now(),
         );
         state = [...state, noResultMsg];
@@ -800,11 +916,11 @@ class ChatNotifier extends StateNotifier<List<ChatMessageModel>> {
         sessionId: _sessionId!,
         role: 'assistant',
         content:
-            "Hmm, I couldn't reach the stores right now. Make sure the SmartFit backend is running and try again! 🔌",
+            "Hmm, I couldn't reach the stores right now. Make sure the SmartFit backend is running and try again!",
         createdAt: DateTime.now(),
       );
       state = [...state, errorMsg];
-      _zayn(ZaynMood.confused, quip: 'Stores tak nahi pohnch saki. Thori der baad try karein?');
+      _zayn(ZaynMood.confused, quip: 'Stores tak nahi pohnch ${_isAiza ? 'saki' : 'saka'}. Thori der baad try karein?');
       try {
         await _repo.sendMessage(errorMsg);
       } catch (_) {}

@@ -34,14 +34,17 @@ class SFColors extends ThemeExtension<SFColors> {
     required this.warning,
     required this.info,
     required this.highlight,
-    this.onBrand = AppColors.ink900,
+    this.onBrand = AppColors.ink, // ink on the logo pink (1 Dec 2026; white was for the purple)
   });
 
-  /// The neon-green brand fill (CTAs, badges, avatar ring, user chat bubbles).
+  /// The rose brand fill (CTAs, badges, avatar ring, user chat bubbles).
   /// Flat: both stops are the same colour. Text/icons on it use [onBrand].
   final LinearGradient brandGradient;
 
-  /// Text and icons drawn on [brandGradient] (dark: neon green needs dark text).
+  /// The brand fill as one colour.
+  Color get brand => brandGradient.colors.first;
+
+  /// Text and icons drawn on [brandGradient] (white on rose in both themes).
   final Color onBrand;
 
   /// Dark scrim over editorial photos so white text stays readable.
@@ -71,45 +74,52 @@ class SFColors extends ThemeExtension<SFColors> {
   final Color warning;
   final Color info;
 
-  /// The second brand colour for small accents (section labels, selected
-  /// states, outlines, glows): violet on light, lime green on dark.
+  /// Small accents (section labels, selected states, outlines, focus):
+  /// deep rose on light, soft rose on dark.
   final Color highlight;
 
-  static const SFColors light = SFColors(
+  /// Neo-brutalism (30 Nov 2026): solid cream cards with ink borders and hard ink shadows on the cream
+  /// grid page; no glows, no blur.
+  /// One instance per accent (pink / violet: AppColors.useAccentFor), so a theme switch can tell it apart.
+  static SFColors get light => (_light ??= {})[AppColors.menAccent] ??= _buildLight();
+  static SFColors get dark => (_dark ??= {})[AppColors.menAccent] ??= _buildDark();
+  static Map<bool, SFColors>? _light, _dark;
+
+  static SFColors _buildLight() => SFColors(
     brandGradient: AppColors.primaryGradient,
     heroGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0x00000000), Color(0x3314121F), Color(0xD914121F)],
+      colors: [Color(0x0017131F), Color(0x4017131F), Color(0xE017131F)],
       stops: [0.35, 0.6, 1],
     ),
     ink: AppColors.ink900,
     textMuted: AppColors.ink400,
     surfaceElevated: AppColors.surface1,
-    surfaceSunken: Color(0xFFEDEFEA),
-    divider: AppColors.border,
-    glassFill: AppColors.surface1, // solid cards, no frosted glass
-    glassBorder: AppColors.border,
-    cardShadow: AppShadows.sm,
-    orbA: Color(0x00000000), // no ambient colour blobs
+    surfaceSunken: Color(0xFFF3E7D9),
+    divider: AppColors.ink,
+    glassFill: AppColors.surface1, // solid cards (the old frosted glass)
+    glassBorder: AppColors.ink,
+    cardShadow: AppShadows.md,
+    orbA: Color(0x00000000), // no glows in neo-brutalism
     orbB: Color(0x00000000),
     orbC: Color(0x00000000),
-    patternTint: AppColors.hotPink, // the pink clothing icons behind content
-    patternOpacity: 0.08,
-    shimmerBase: Color(0xFFECEEEA),
-    shimmerHighlight: Color(0xFFF8F9F6),
+    patternTint: AppColors.pink, // the clothing icons behind content, hot pink
+    patternOpacity: 0.10,
+    shimmerBase: Color(0xFFE3ECD3),
+    shimmerHighlight: Color(0xFFFFF8F0),
     navFill: AppColors.surface1,
-    navBorder: AppColors.border,
-    accentText: AppColors.pinkText,
+    navBorder: AppColors.ink,
+    accentText: AppColors.roseText, // deep pink: readable text (the logo pink is a fill)
     success: Color(0xFF15803D),
     warning: Color(0xFFB45309),
     info: Color(0xFF2563EB),
-    highlight: AppColors.greenDeep,
+    highlight: AppColors.roseText,
   );
 
-  /// Near-black with the neon green.
-  static const SFColors dark = SFColors(
-    brandGradient: AppColors.primaryGradient,
+  /// Charcoal page, the same ink borders and hard shadows, cream text.
+  static SFColors _buildDark() => SFColors(
+    brandGradient: AppColors.primaryGradientDark,
     heroGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
@@ -119,25 +129,25 @@ class SFColors extends ThemeExtension<SFColors> {
     ink: AppColors.darkInk,
     textMuted: AppColors.darkMuted,
     surfaceElevated: AppColors.darkSurface1,
-    surfaceSunken: Color(0xFF050605),
-    divider: AppColors.darkBorder,
+    surfaceSunken: Color(0xFF1A171F),
+    divider: AppColors.ink,
     glassFill: AppColors.darkSurface1,
-    glassBorder: AppColors.darkBorder,
-    cardShadow: AppShadows.darkMd,
+    glassBorder: AppColors.ink,
+    cardShadow: AppShadows.md,
     orbA: Color(0x00000000),
     orbB: Color(0x00000000),
     orbC: Color(0x00000000),
-    patternTint: AppColors.hotPink,
-    patternOpacity: 0.12, // pink needs more on near-black to be seen
-    shimmerBase: Color(0xFF121512),
-    shimmerHighlight: Color(0xFF1E231E),
+    patternTint: AppColors.pink,
+    patternOpacity: 0.08,
+    shimmerBase: Color(0xFF2E2934),
+    shimmerHighlight: Color(0xFF3A3441),
     navFill: AppColors.darkSurface1,
-    navBorder: AppColors.darkBorder,
-    accentText: AppColors.hotPink,
-    success: AppColors.neonLime,
-    warning: AppColors.warning,
+    navBorder: AppColors.ink,
+    accentText: AppColors.roseSoft,
+    success: AppColors.successDark,
+    warning: AppColors.warningDark,
     info: Color(0xFF7AB8F0),
-    highlight: AppColors.neonGreen,
+    highlight: AppColors.roseSoft,
   );
 
   @override

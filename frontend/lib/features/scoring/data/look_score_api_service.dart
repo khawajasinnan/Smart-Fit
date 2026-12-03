@@ -40,6 +40,8 @@ class LookScoreApiService {
         'skin_tone': ?profile?.skinTone,
         'skin_undertone': ?profile?.skinUndertone,
         'body_type': ?profile?.bodyType,
+        'height_cm': ?profile?.heightCm,
+        'weight_kg': ?profile?.weightKg,
         'style_preferences': profile?.stylePreferences ?? const <String>[],
         'preferred_colors': profile?.preferredColors ?? const <String>[],
       },

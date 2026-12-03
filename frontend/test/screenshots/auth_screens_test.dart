@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smartfit/features/auth/widgets/auth_mascot_note.dart';
 import 'package:smartfit/core/router/guard_state_provider.dart';
 import 'package:smartfit/core/router/guards.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
@@ -26,7 +27,11 @@ void main() {
         tester,
         const SplashScreen(),
         mode: mode,
-        overrides: [guardStateProvider.overrideWithValue(const GuardState(bootstrapping: true, authed: false))],
+        overrides: [
+          guardStateProvider.overrideWithValue(
+            const GuardState(bootstrapping: true, authed: false),
+          ),
+        ],
       );
       await pumpFrames(tester, const Duration(milliseconds: 600));
       await saveScreenshot(tester, 'splash_boot_$suffix');
@@ -37,10 +42,21 @@ void main() {
         tester,
         const SplashScreen(),
         mode: mode,
-        overrides: [guardStateProvider.overrideWithValue(const GuardState(bootstrapping: false, authed: false))],
+        overrides: [
+          guardStateProvider.overrideWithValue(
+            const GuardState(bootstrapping: false, authed: false),
+          ),
+        ],
       );
       await pumpFrames(tester);
       await saveScreenshot(tester, 'splash_welcome_$suffix');
+      await tester.scrollUntilVisible(
+        find.text('A little style note'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await pumpFrames(tester, const Duration(milliseconds: 600));
+      await saveScreenshot(tester, 'landing_style_note_$suffix');
     }, skip: !screenshotsEnabled);
 
     testWidgets('splash: welcome small phone ($suffix)', (tester) async {
@@ -49,7 +65,11 @@ void main() {
         const SplashScreen(),
         mode: mode,
         size: const Size(360, 640),
-        overrides: [guardStateProvider.overrideWithValue(const GuardState(bootstrapping: false, authed: false))],
+        overrides: [
+          guardStateProvider.overrideWithValue(
+            const GuardState(bootstrapping: false, authed: false),
+          ),
+        ],
       );
       await pumpFrames(tester);
       await saveScreenshot(tester, 'splash_welcome_small_$suffix');
@@ -78,25 +98,56 @@ void main() {
     }, skip: !screenshotsEnabled);
 
     testWidgets('onboarding: small phone ($suffix)', (tester) async {
-      await pumpScreen(tester, const OnboardingScreen(), mode: mode, size: const Size(360, 640));
+      await pumpScreen(
+        tester,
+        const OnboardingScreen(),
+        mode: mode,
+        size: const Size(360, 640),
+      );
       await pumpFrames(tester, const Duration(milliseconds: 800));
       await saveScreenshot(tester, 'onboarding_small_$suffix');
     }, skip: !screenshotsEnabled);
 
-    Override authWith(FakeAuthRepository repo) => authNotifierProvider.overrideWith((ref) => AuthNotifier(repo));
+    Override authWith(FakeAuthRepository repo) =>
+        authNotifierProvider.overrideWith((ref) => AuthNotifier(repo));
+
+    Future<void> warmAuthMascot(WidgetTester tester) async {
+      final mascot = find.byKey(const ValueKey('auth-form-mascot'));
+      await tester.runAsync(() async {
+        for (final asset in [AuthMascotNote.boyAsset, AuthMascotNote.girlAsset]) {
+          await precacheImage(AssetImage(asset), tester.element(mascot));
+        }
+      });
+      await tester.pump();
+    }
 
     testWidgets('login: default ($suffix)', (tester) async {
-      await pumpScreen(tester, const LoginScreen(), mode: mode, overrides: [authWith(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const LoginScreen(),
+        mode: mode,
+        overrides: [authWith(FakeAuthRepository())],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await saveScreenshot(tester, 'login_$suffix');
     }, skip: !screenshotsEnabled);
 
     testWidgets('login: error + restriction ($suffix)', (tester) async {
-      final repo = FakeAuthRepository(restriction: {
-        'message': 'Your account is suspended until 20 Oct 2026, 1:45 PM. If you violate the rules and regulations again, '
-            'your account may be permanently banned.',
-      });
-      await pumpScreen(tester, const LoginScreen(), mode: mode, overrides: [authWith(repo)]);
+      final repo = FakeAuthRepository(
+        restriction: {
+          'message':
+              'Your account is suspended until 20 Oct 2026, 1:45 PM. If you violate the rules and regulations again, '
+              'your account may be permanently banned.',
+        },
+      );
+      await pumpScreen(
+        tester,
+        const LoginScreen(),
+        mode: mode,
+        overrides: [authWith(repo)],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester, const Duration(milliseconds: 800));
       await tester.enterText(find.byType(TextFormField).at(0), 'sara');
       await tester.enterText(find.byType(TextFormField).at(1), 'secret');
@@ -114,7 +165,14 @@ void main() {
     }, skip: !screenshotsEnabled);
 
     testWidgets('login: small phone ($suffix)', (tester) async {
-      await pumpScreen(tester, const LoginScreen(), mode: mode, size: const Size(360, 640), overrides: [authWith(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const LoginScreen(),
+        mode: mode,
+        size: const Size(360, 640),
+        overrides: [authWith(FakeAuthRepository())],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await saveScreenshot(tester, 'login_small_$suffix');
     }, skip: !screenshotsEnabled);
@@ -135,13 +193,29 @@ void main() {
     }
 
     testWidgets('register: details ($suffix)', (tester) async {
-      await pumpScreen(tester, const RegisterScreen(), mode: mode, overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const RegisterScreen(),
+        mode: mode,
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await saveScreenshot(tester, 'register_$suffix');
     }, skip: !screenshotsEnabled);
 
     testWidgets('register: filled ($suffix)', (tester) async {
-      await pumpScreen(tester, const RegisterScreen(), mode: mode, overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const RegisterScreen(),
+        mode: mode,
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await fillRegister(tester);
       await tester.ensureVisible(find.text('Create account'));
@@ -150,7 +224,15 @@ void main() {
     }, skip: !screenshotsEnabled);
 
     testWidgets('register: verify step ($suffix)', (tester) async {
-      await pumpScreen(tester, const RegisterScreen(), mode: mode, overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const RegisterScreen(),
+        mode: mode,
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await fillRegister(tester);
       await tester.enterText(find.byType(TextFormField).at(4), 'Secret12');
@@ -159,13 +241,28 @@ void main() {
       await tester.ensureVisible(find.text('Create account'));
       await tester.tap(find.text('Create account'));
       await pumpFrames(tester, const Duration(seconds: 3));
-      await tester.enterText(find.descendant(of: find.byType(OtpCodeField), matching: find.byType(TextField)), '482');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(OtpCodeField),
+          matching: find.byType(TextField),
+        ),
+        '482',
+      );
       await pumpFrames(tester, const Duration(milliseconds: 400));
       await saveScreenshot(tester, 'register_verify_$suffix');
     }, skip: !screenshotsEnabled);
 
     testWidgets('register: verify small phone ($suffix)', (tester) async {
-      await pumpScreen(tester, const RegisterScreen(), mode: mode, size: const Size(360, 640), overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const RegisterScreen(),
+        mode: mode,
+        size: const Size(360, 640),
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
+      await warmAuthMascot(tester);
       await pumpFrames(tester);
       await fillRegister(tester);
       await tester.enterText(find.byType(TextFormField).at(3), 'Secret#12');
@@ -177,7 +274,14 @@ void main() {
     }, skip: !screenshotsEnabled);
 
     testWidgets('forgot password: all steps ($suffix)', (tester) async {
-      await pumpScreen(tester, const ForgotPasswordScreen(), mode: mode, overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      await pumpScreen(
+        tester,
+        const ForgotPasswordScreen(),
+        mode: mode,
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
       await pumpFrames(tester);
       await saveScreenshot(tester, 'forgot_1_email_$suffix');
 
@@ -186,7 +290,13 @@ void main() {
       await pumpFrames(tester, const Duration(seconds: 2));
       await saveScreenshot(tester, 'forgot_2_code_$suffix');
 
-      await tester.enterText(find.descendant(of: find.byType(OtpCodeField), matching: find.byType(TextField)), '654321');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(OtpCodeField),
+          matching: find.byType(TextField),
+        ),
+        '654321',
+      );
       await pumpFrames(tester, const Duration(seconds: 2));
       await tester.enterText(find.byType(TextFormField).at(0), 'NewSecret#1');
       await tester.enterText(find.byType(TextFormField).at(1), 'NewSecret#1');

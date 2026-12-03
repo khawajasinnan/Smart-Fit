@@ -7,6 +7,7 @@ import 'package:smartfit/features/scoring/providers/look_score_provider.dart';
 import 'package:smartfit/core/errors/failure.dart';
 import 'package:smartfit/features/hairstyle/data/hairstyle_api_service.dart';
 import 'package:smartfit/features/hairstyle/data/hairstyle_models.dart';
+import 'package:smartfit/features/profile/providers/profile_provider.dart';
 
 enum HairstylePhase { intro, analysing, result, error }
 
@@ -77,6 +78,21 @@ final hairstyleOutfitProvider = StateProvider<ProductRecommendation?>((ref) {
   return null;
 });
 
+/// "Complete your look" (24 Nov 2026): the try-on's whole-body picture waiting for the Hair tab, which
+/// takes it, clears this and shows hairstyles on it. Kept here (not autoDispose) so it survives the
+/// switch from the try-on screen to the tab.
+class LookRequest {
+  const LookRequest({required this.picture, this.gender});
+
+  final Uint8List picture;
+  final String? gender;
+}
+
+final pendingLookProvider = StateProvider<LookRequest?>((ref) {
+  ref.watch(currentUserProvider.select((u) => u?.id));
+  return null;
+});
+
 final hairstyleControllerProvider = StateNotifierProvider.autoDispose<HairstyleController, HairstyleState>((ref) {
   // the face photo belongs to one account; the Hair tab stays alive, so reset on a new sign-in
   ref.watch(currentUserProvider.select((u) => u?.id));
@@ -88,11 +104,20 @@ final hairstyleControllerProvider = StateNotifierProvider.autoDispose<HairstyleC
       final outfit = ref.read(hairstyleOutfitProvider);
       return outfit == null ? null : [outfit.title, ?outfit.category].join(', ');
     },
+    // the profile's skin tone and undertone, for the hair-colour tip (3 Dec 2026)
+    skin: () {
+      final uid = ref.read(currentUserProvider)?.id;
+      final p = uid == null ? null : ref.read(profileNotifierProvider(uid)).valueOrNull;
+      return (p?.skinTone, p?.skinUndertone);
+    },
   );
 });
 
 class HairstyleController extends StateNotifier<HairstyleState> {
-  HairstyleController(this._api, {this.onChoice, this.outfitText}) : super(const HairstyleState());
+  HairstyleController(this._api, {this.onChoice, this.outfitText, this.skin}) : super(const HairstyleState());
+
+  /// The profile's (skin tone, skin undertone).
+  final (String?, String?) Function()? skin;
 
   /// The chosen outfit's name and type, if the user came from a try-on (SFR-029).
   final String? Function()? outfitText;
@@ -117,10 +142,16 @@ class HairstyleController extends StateNotifier<HairstyleState> {
 
   int _run = 0;
 
-  /// Face shape + hairstyle previews for [photo] (from the camera or the gallery).
-  Future<void> analyse(Uint8List photo, {String? gender}) async {
+  /// Face shape + hairstyle previews for [photo] (from the camera or the gallery). [fullBody]: the
+  /// try-on's whole-body picture ("Complete your look"): the previews are that picture with new hair.
+  Future<void> analyse(Uint8List photo, {String? gender, bool fullBody = false, List<String>? styleIds}) async {
     final run = ++_run;
+    // styles picked in the gallery before the photo was taken are drawn on it (2 Dec 2026)
+    final picked = styleIds ?? _pendingStyles;
+    _pendingStyles = null;
+    _picked = picked;
     _gender = gender;
+    _fullBody = fullBody;
     state = HairstyleState(
       phase: HairstylePhase.analysing,
       photo: photo,
@@ -134,6 +165,12 @@ class HairstyleController extends StateNotifier<HairstyleState> {
         occasion: state.occasion,
         hairTexture: state.hairTexture,
         outfit: outfitText?.call(),
+        fullBody: fullBody,
+        styleIds: picked,
+        skinTone: skin?.call().$1,
+        skinUndertone: skin?.call().$2,
+        // a whole picture per style is a bigger download: four on the outfit, six on a face photo
+        count: fullBody ? 4 : 6,
       );
       if (!mounted || run != _run) return;
       if (result.styles.isEmpty) {
@@ -170,6 +207,10 @@ class HairstyleController extends StateNotifier<HairstyleState> {
   void toggleOriginal(bool show) => state = state.copyWith(showOriginal: show);
 
   String? _gender;
+  bool _fullBody = false;
+
+  /// The previews are the try-on picture with new hair ("Complete your look").
+  bool get isLook => _fullBody;
 
   /// Choose an occasion (null = none); re-runs the suggestions if there is a photo already.
   Future<void> setOccasion(String? occasion) async {
@@ -187,8 +228,39 @@ class HairstyleController extends StateNotifier<HairstyleState> {
 
   Future<void> _rerun() async {
     final photo = state.photo;
-    if (photo != null && state.phase == HairstylePhase.result) await analyse(photo, gender: _gender);
+    if (photo != null && state.phase == HairstylePhase.result) {
+      await analyse(photo, gender: _gender, fullBody: _fullBody, styleIds: _picked);
+    }
   }
+
+  List<String>? _pendingStyles;
+  List<String>? _picked;
+
+  /// Styles picked in the gallery are waiting for a photo.
+  bool get hasPendingStyles => (_pendingStyles ?? const []).isNotEmpty;
+
+  /// Draw these gallery styles on the photo (2 Dec 2026, the user: "predefined hairstyles that the user can
+  /// check and generate on their face"). Without a photo yet, they wait for it. Returns whether it started.
+  Future<bool> tryStyles(List<String> ids, {String? gender}) async {
+    if (ids.isEmpty) return false;
+    final photo = state.photo;
+    if (photo == null) {
+      _pendingStyles = ids;
+      return false;
+    }
+    await analyse(photo, gender: gender ?? _gender, fullBody: _fullBody, styleIds: ids);
+    return true;
+  }
+
+  /// Back to SmartFit's own suggestions for this face.
+  Future<void> suggestForMe() async {
+    final photo = state.photo;
+    if (photo == null) return;
+    await analyse(photo, gender: _gender, fullBody: _fullBody, styleIds: const []);
+  }
+
+  /// The previews show the user's own gallery picks (not SmartFit's suggestions).
+  bool get showingPicks => (_picked ?? const []).isNotEmpty;
 
   void reset() {
     _run++;
@@ -196,3 +268,11 @@ class HairstyleController extends StateNotifier<HairstyleState> {
     state = HairstyleState(occasion: state.occasion, hairTexture: state.hairTexture);
   }
 }
+
+/// The preset gallery for a gender ("male" / "female"; null: both), loaded once per session.
+final hairstyleCatalogProvider = FutureProvider.family<List<CatalogStyle>, String?>((ref, gender) async {
+  final styles = await ref.read(hairstyleApiServiceProvider).catalog(gender: gender);
+  ref.keepAlive();
+  return styles;
+});
+

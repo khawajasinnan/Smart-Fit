@@ -73,10 +73,10 @@ void main() {
   });
 
   group('phone (Pakistan)', () {
-    for (final ok in ['03001234567', '+923001234567', '923001234567']) {
+    for (final ok in ['03001234567', '03451234567']) {
       test('accepts $ok', () => expect(Validators.phone(ok), isNull));
     }
-    for (final bad in ['0300123456', '04001234567', '+92300123456', 'abc']) {
+    for (final bad in ['0300123456', '030012345678', '04001234567', '+923001234567', '923001234567', 'abc']) {
       test('rejects $bad', () => expect(Validators.phone(bad), isNotNull));
     }
   });

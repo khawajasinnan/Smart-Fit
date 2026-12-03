@@ -2,6 +2,7 @@ import 'package:smartfit/features/hairstyle/providers/hairstyle_provider.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +13,6 @@ import 'package:smartfit/core/router/route_paths.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/features/scoring/providers/look_score_provider.dart';
 import 'package:smartfit/features/tryon/data/tryon_models.dart';
-import 'package:smartfit/shared_widgets/clothing_pattern_background.dart';
 import 'package:smartfit/shared_widgets/notice_banner.dart';
 import 'package:smartfit/shared_widgets/safe_network_image.dart';
 import 'package:smartfit/shared_widgets/sf_back_button.dart';
@@ -33,7 +33,6 @@ class LookScoreScreen extends ConsumerWidget {
       backgroundColor: context.cs.surface,
       body: Stack(
         children: [
-          const Positioned.fill(child: ClothingPatternBackground()),
           SafeArea(
             child: Column(
               children: [
@@ -90,7 +89,7 @@ class _NothingToScore extends StatelessWidget {
             const SizedBox(height: 28),
             SFButton(
               label: 'Find an outfit',
-              icon: Icons.auto_awesome_rounded,
+              icon: Icons.chat_bubble_outline_rounded,
               onPressed: () => context.go(RoutePaths.chat),
             ),
           ],
@@ -339,7 +338,7 @@ class _ScoreRing extends StatelessWidget {
                 children: [
                   Text(
                     '${(t * 100).round()}',
-                    style: AppTextStyles.displayXl.copyWith(fontWeight: FontWeight.w800, color: colour, height: 1),
+                    style: AppTextStyles.displayXl.copyWith(fontWeight: FontWeight.w700, color: colour, height: 1),
                   ),
                   Text('/ 100', style: AppTextStyles.bodySm.copyWith(color: context.cs.onSurfaceVariant)),
                 ],
@@ -407,7 +406,7 @@ class _ComponentBar extends StatelessWidget {
                 ),
               Text(
                 c.known ? '${c.score}' : '—',
-                style: AppTextStyles.titleSm.copyWith(color: colour, fontWeight: FontWeight.w800),
+                style: AppTextStyles.titleSm.copyWith(color: colour, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -448,7 +447,7 @@ class _RateLook extends ConsumerWidget {
       decoration: BoxDecoration(
         color: context.cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.sf.glassBorder),
+        border: Border.all(color: AppColors.ink, width: AppBorders.width),
       ),
       child: Column(
         children: [

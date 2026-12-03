@@ -53,6 +53,18 @@ class SyncStats:
     dropped: int = 0
 
 
+SMALL_WIDTH = 320  # FashionCLIP looks at 224 px
+
+
+def small_image_url(url: str) -> str:
+    """A Shopify CDN picture at SMALL_WIDTH px wide: a fifth of the bytes, the same vector for FashionCLIP
+    (1 Dec 2026: indexing the 29k-product catalog at full size was ~4.4 GB of downloads). Other hosts as
+    they are. The cache still records the product's own image_url."""
+    if (urlparse(url).hostname or "").lower() != "cdn.shopify.com":
+        return url
+    return f"{url}{'&' if '?' in url else '?'}width={SMALL_WIDTH}"
+
+
 async def fetch_image(client: httpx.AsyncClient, url: str) -> Image.Image:
     parsed = urlparse(url)
     if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_IMAGE_HOSTS:
@@ -124,7 +136,7 @@ class CatalogIndex:
             async def load(p: ScrapedProduct):
                 async with sem:
                     try:
-                        return p, await fetch_image(client, p.image_url)
+                        return p, await fetch_image(client, small_image_url(p.image_url))
                     except (httpx.HTTPError, ValueError, OSError) as exc:
                         logger.warning("Image failed for %s: %s", p.product_id, exc)
                         return p, None

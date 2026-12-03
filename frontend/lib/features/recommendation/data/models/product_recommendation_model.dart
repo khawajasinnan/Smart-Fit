@@ -221,11 +221,15 @@ class ScrapeRecommendResponse {
   final List<String> brandsSearched;
   final String message;
 
+  /// The backend's catalog is still loading after a restart (2 Dec 2026): nothing was searched yet.
+  final bool catalogLoading;
+
   const ScrapeRecommendResponse({
     required this.products,
     required this.searchQuery,
     required this.brandsSearched,
     this.message = '',
+    this.catalogLoading = false,
   });
 
   factory ScrapeRecommendResponse.fromJson(Map<String, dynamic> json) {
@@ -242,6 +246,7 @@ class ScrapeRecommendResponse {
       brandsSearched:
           (json['brands_searched'] as List<dynamic>?)?.cast<String>() ?? [],
       message: json['message'] as String? ?? '',
+      catalogLoading: json['catalog_loading'] == true,
     );
   }
 
@@ -256,6 +261,7 @@ class ScrapeRecommendResponse {
       searchQuery: searchQuery ?? this.searchQuery,
       brandsSearched: brandsSearched ?? this.brandsSearched,
       message: message ?? this.message,
+      catalogLoading: catalogLoading,
     );
   }
 }

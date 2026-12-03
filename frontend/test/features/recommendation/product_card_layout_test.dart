@@ -55,6 +55,12 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('View on Store'), findsWidgets);
       expect(find.text('Try on'), findsWidgets);
+      // 21 Nov 2026: the heart is the only save button; "Love Fit" became "More like this"
+      expect(find.text('Save to Wardrobe'), findsNothing);
+      expect(find.text('More like this'), findsWidgets);
+      expect(find.bySemanticsLabel('Save to your wardrobe'), findsWidgets);
+      // the shopper's own size is never squeezed off the card
+      expect(find.textContaining('Your Size: M'), findsWidgets);
     });
   }
 }

@@ -57,3 +57,25 @@ async def retrain_loop(module: str, hours: float, first_delay: float = FIRST_RUN
         except Exception:
             logger.exception("retraining job %s could not run", module)
         await asyncio.sleep(max(60.0, hours * 3600))
+
+
+class ManualRetrain:
+    """The admin panel's "Retrain now" (22 Nov 2026): the job with --force (train whatever the count;
+    the new model is still promoted only if it is at least as good on held-out real feedback), in
+    the background, one at a time per service. The lock file in the model folder also keeps it from
+    overlapping the scheduled run."""
+
+    def __init__(self, module: str) -> None:
+        self.module = module
+        self.task: asyncio.Task | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    def start(self) -> bool:
+        """True if a run was started, False if one is already going."""
+        if self.running:
+            return False
+        self.task = asyncio.create_task(run_job(self.module, "--force"))
+        return True

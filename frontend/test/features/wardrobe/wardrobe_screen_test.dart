@@ -73,10 +73,10 @@ void main() {
     expect(wardrobe.removed, ['c1']);
   });
 
-  testWidgets('empty wardrobe invites the user to Zayn', (tester) async {
+  testWidgets('empty wardrobe invites the user to Zeno', (tester) async {
     await pump(tester, FakeWardrobe(const []));
     expect(find.text('Your wardrobe is empty'), findsOneWidget);
-    expect(find.text('Find looks with Zayn'), findsOneWidget);
+    expect(find.text('Find looks with Zeno'), findsOneWidget);
   });
 
   test('categories: Eastern wins, then dresses, outerwear, bottoms, tops', () {

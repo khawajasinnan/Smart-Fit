@@ -19,7 +19,13 @@ os.environ["LEARNED_RANKING_ENABLED"] = "false"
 # Automatic retraining and impression logging never run against the real
 # database in tests; the tests of §23.26 switch them on with fakes.
 os.environ["AUTO_RETRAIN_HOURS"] = "0"
+os.environ["NVIDIA_API_KEY"] = ""  # tests never call NVIDIA
+os.environ["CATALOG_WARM_CACHE_PATH"] = ""  # never overwrite the real catalog copy with test products
 os.environ["IMPRESSION_LOGGING_ENABLED"] = "false"
 # Hairstyle previews never call the Modal GPU in tests (spec §23.27); the
 # GPU path is tested with a fake client.
 os.environ["HAIRSTYLE_BACKEND"] = ""
+# Tests never call the paid LightX hair API (3 Dec 2026), whatever .env says; its tests use a fake server.
+# The GPU tests choose HAIRSTYLE_BACKEND=modal themselves, so the engine lets them through.
+os.environ["LIGHTX_API_KEY"] = ""
+os.environ["HAIRSTYLE_ENGINE"] = "modal"

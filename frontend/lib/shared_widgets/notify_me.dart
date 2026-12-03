@@ -15,7 +15,7 @@ Future<void> notifyMeTapped(BuildContext context, WidgetRef ref, String feature)
     ..showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
       content: Text(granted
-          ? "Notifications are on 🔔 We'll let you know as soon as $feature is ready for you."
+          ? "Notifications are on. We'll let you know as soon as $feature is ready for you."
           : 'Allow notifications for SmartFit in your phone settings, then tap Notify me again.'),
     ));
 }

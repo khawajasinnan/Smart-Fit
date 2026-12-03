@@ -25,7 +25,14 @@ _DOCS = {
 
 
 async def _recommend(request: Request, user: AuthUser | None) -> Response:
-    return await forward(request, settings.recommendation_url, "/recommend/app", service="recommendation", user=user)
+    return await forward(
+        request,
+        settings.recommendation_url,
+        "/recommend/app",
+        service="recommendation",
+        user=user,
+        forward_authorization=True,
+    )
 
 
 @router.post("/scrape/recommend", dependencies=[Depends(rate_limit("recommend"))], **_DOCS)

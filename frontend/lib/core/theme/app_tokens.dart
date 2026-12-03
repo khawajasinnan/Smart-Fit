@@ -19,12 +19,12 @@ abstract final class AppSpace {
   static const double gutter = 20;
 }
 
-/// Corner radii — generous and pill-leaning (design.md §4).
+/// Corner radii — neo-brutalism (30 Nov 2026): small, firm corners like the reference picture.
 abstract final class AppRadius {
-  static const double sm = 12;
-  static const double md = 16;
-  static const double lg = 24;
-  static const double xl = 32;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 14;
+  static const double xl = 18;
   static const double pill = 999;
 
   static const BorderRadius smAll = BorderRadius.all(Radius.circular(sm));
@@ -51,22 +51,28 @@ abstract final class AppCurves {
   static const Curve playful = Curves.easeOutBack;
 }
 
-/// Quiet, neutral elevation: hairline borders do most of the work (18 Nov 2026).
+/// Neo-brutalist elevation (30 Nov 2026): hard ink shadows, no blur, offset down-right, with the thick
+/// ink borders of [AppBorders]. On the dark theme the charcoal page keeps the ink shadow visible.
 abstract final class AppShadows {
-  static const List<BoxShadow> sm = [
-    BoxShadow(color: Color(0x0D000000), blurRadius: 4, offset: Offset(0, 1)),
-  ];
-  static const List<BoxShadow> md = [
-    BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4)),
-  ];
-  static const List<BoxShadow> lg = [
-    BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, 8)),
-  ];
+  static List<BoxShadow> hard([double offset = 4, Color color = AppColors.ink]) =>
+      [BoxShadow(color: color, offset: Offset(offset, offset))];
 
-  /// Formerly a coloured glow; now nothing (no glows in the flat design).
-  static List<BoxShadow> glow(Color color, {double opacity = 0.35}) => const [];
+  static const List<BoxShadow> sm = [BoxShadow(color: AppColors.ink, offset: Offset(3, 3))];
+  static const List<BoxShadow> md = [BoxShadow(color: AppColors.ink, offset: Offset(4, 4))];
+  static const List<BoxShadow> lg = [BoxShadow(color: AppColors.ink, offset: Offset(6, 6))];
 
-  static const List<BoxShadow> darkMd = [];
+  /// Formerly a coloured glow; neo-brutalism uses the hard ink shadow instead.
+  static List<BoxShadow> glow(Color color, {double opacity = 0.35}) => md;
 
-  static final List<BoxShadow> brandGlow = glow(AppColors.accent600);
+  static const List<BoxShadow> darkMd = md;
+
+  static final List<BoxShadow> brandGlow = md;
+}
+
+/// The ink outline every neo-brutalist surface has.
+abstract final class AppBorders {
+  static const double width = 2.5;
+  static const double thin = 1.8;
+  static Border all([Color color = AppColors.ink, double w = width]) => Border.all(color: color, width: w);
+  static BorderSide side([Color color = AppColors.ink, double w = width]) => BorderSide(color: color, width: w);
 }

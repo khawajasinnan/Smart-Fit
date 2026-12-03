@@ -5,6 +5,7 @@ product, its store page's JSON (Shopify's /products/<handle>.js, the data
 the product page itself loads) is read once:
 
 * sold out or gone (404)  -> the product is dropped;
+* sold out in the user's own size (the card's "Your size") -> dropped too (2 Dec 2026);
 * available               -> price and in-stock sizes are updated and
                              price_checked_at is set (the app shows it);
 * no answer in time / 429 -> kept as it was, price_checked_at stays empty
@@ -24,6 +25,7 @@ from urllib.parse import urlparse
 import httpx
 
 from shared.schemas.recommendation import ProductRecommendation
+from shared.size_estimate import letter_sizes
 from services.scraper.polite import PoliteClient, RobotsDisallowed
 
 logger = logging.getLogger("smartfit.recommendation.live_check")
@@ -58,12 +60,24 @@ def apply_store_data(product: ProductRecommendation, data: dict, now: datetime):
             opts = v.get("options") or [v.get("option1"), v.get("option2"), v.get("option3")]
             if size_idx < len(opts) and isinstance(opts[size_idx], str) and opts[size_idx] not in sizes:
                 sizes.append(opts[size_idx])
+    if size_idx is not None and product.recommended_size and _size_gone(product.recommended_size, sizes):
+        return DROP  # the store still sells it, but not in this user's size any more (2 Dec 2026)
     return product.model_copy(update={
         "price_pkr": round(min(prices) / 100) if prices else product.price_pkr,
         "sizes": sizes or product.sizes,
         "in_stock": True,
         "price_checked_at": now,
     })
+
+
+def _size_gone(wanted_label: str, in_stock: list[str]) -> bool:
+    """The user's size (the card's label) is not among the sizes in stock right now. Read as sizes
+    ("L (14)", "X-Large"), never compared as text; a size that can't be read is never called gone."""
+    wanted = letter_sizes(wanted_label)
+    if not wanted:
+        return False
+    have = {x for s in in_stock for x in letter_sizes(s)}
+    return bool(have) and not wanted & have
 
 
 async def _check_one(polite: PoliteClient, product: ProductRecommendation):
@@ -89,9 +103,11 @@ async def live_check(
     keep: int,
     budget_seconds: float = 8.0,
     user_agent: str | None = None,
+    sold_out: list[ProductRecommendation] | None = None,
 ) -> list[ProductRecommendation]:
     """Check candidates (best first) in parallel across stores; return the
-    first `keep` that aren't sold out, in the original order."""
+    first `keep` that aren't sold out, in the original order. `sold_out`, when
+    given, receives the candidates the store showed sold out (or gone)."""
     if not candidates:
         return []
     polite = PoliteClient(client, user_agent=user_agent, delay=STORE_DELAY_SECONDS)
@@ -106,6 +122,9 @@ async def live_check(
         else:
             results.append(product)  # ran out of time: keep, unverified
     kept = [r for r in results if r is not DROP]
+    # how many the store showed sold out (all sizes, or this user's), for the chat to say so (2 Dec 2026)
+    if sold_out is not None:
+        sold_out.extend(p for p, r in zip(candidates, results) if r is DROP)
     stores = {urlparse(p.product_url).hostname for p in candidates}
     logger.info("live check: %d candidates from %d stores -> %d kept (%d verified)", len(candidates), len(stores),
                 len(kept), sum(1 for r in kept if r.price_checked_at))

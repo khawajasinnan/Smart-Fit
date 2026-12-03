@@ -59,7 +59,13 @@ class _PressableState extends State<Pressable> {
           scale: _pressed ? widget.pressedScale : 1,
           duration: AppDurations.instant,
           curve: Curves.easeOut,
-          child: widget.child,
+          // neo-brutalism (30 Nov 2026): it also presses down-right, into its hard shadow
+          child: AnimatedContainer(
+            duration: AppDurations.instant,
+            curve: Curves.easeOut,
+            transform: Matrix4.translationValues(_pressed ? 3 : 0, _pressed ? 3 : 0, 0),
+            child: widget.child,
+          ),
         ),
       ),
     );

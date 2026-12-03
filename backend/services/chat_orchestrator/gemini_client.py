@@ -15,7 +15,7 @@ import httpx
 from shared.config import settings
 from shared.schemas.chat import ChatRequest
 from shared.schemas.errors import AppError
-from services.chat_orchestrator.system_prompt import SYSTEM_PROMPT
+from services.chat_orchestrator.system_prompt import system_prompt_for
 
 logger = logging.getLogger("smartfit.chat.gemini")
 
@@ -78,7 +78,7 @@ async def generate_reply(client: httpx.AsyncClient, req: ChatRequest) -> str:
         )
 
     body = {
-        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "system_instruction": {"parts": [{"text": system_prompt_for(req.stylist)}]},
         "contents": build_contents(req),
         "generationConfig": GENERATION_CONFIG,
     }

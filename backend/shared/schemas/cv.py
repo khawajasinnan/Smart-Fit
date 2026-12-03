@@ -84,6 +84,25 @@ class PersonCheckResponse(BaseModel):
     keypoints: list[PoseKeypoint] = Field(default_factory=list)
 
 
+class ProfilePhotoCheckRequest(BaseModel):
+    """POST /profile-photo/check (1 Dec 2026): is this a usable profile photo, and what does it show?"""
+
+    image_base64: str = Field(..., min_length=1)
+    gender: str | None = None
+    height_cm: float | None = None
+    weight_kg: float | None = None
+
+
+class ProfilePhotoCheckResponse(BaseModel):
+    ok: bool
+    # NO_PERSON | MULTIPLE_PEOPLE | POSE_NOT_UPRIGHT | PERSON_TOO_SMALL | BODY_CUT_OFF | NO_FACE
+    code: str | None = None
+    message: str = ""
+    people: int = 0
+    # The body analysis of a usable photo (body shape, measurements, skin tone); None when refused.
+    analysis: "CvAnalysisResponse | None" = None
+
+
 class FaceStructure(BaseModel):
     """Face mesh (MediaPipe Face Landmarker) and the face-shape estimate."""
 
@@ -227,3 +246,6 @@ class SkinAnalyzeResponse(BaseModel):
     white_balanced: bool  # a white / grey surface in the photo corrected the light
     note: str = ""
     palette: SkinPalette
+
+
+ProfilePhotoCheckResponse.model_rebuild()  # its analysis field names CvAnalysisResponse, defined below it

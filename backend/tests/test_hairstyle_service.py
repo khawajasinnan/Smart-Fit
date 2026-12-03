@@ -345,7 +345,7 @@ class FakeGate:
         self.result = result
         self.circles = []
 
-    def check(self, _img, circle):
+    def check(self, _img, circle, max_tilt=12.0):
         self.circles.append(circle)
         return self.result
 
@@ -444,6 +444,19 @@ def test_turned_face_has_no_face_shape(client, monkeypatch):
     assert res.status_code == 422 and res.json()["error"]["code"] == "FACE_TURNED"
 
 
+def test_a_clearly_turned_head_is_asked_for_a_straight_photo(client, monkeypatch):
+    """29 Nov 2026: a 3/4 view still has a face shape, but the hair model makes a wig of it."""
+    from services.hairstyle.face_analysis import FaceFeatures
+
+    turned = FaceFeatures(forehead="average", jaw="average", chin="rounded", cheekbones="average",
+                          forehead_height="average", fringe=False, tilted=False, turned=True, hair_hidden=False,
+                          face_px=300, turn=0.23)
+    monkeypatch.setattr(hs, "measure", lambda *a, **k: turned)
+    res = client.post("/hairstyles", json={"image_base64": photo()})
+    err = res.json()["error"]
+    assert res.status_code == 422 and err["code"] == "FACE_TURNED" and "straight at the camera" in err["message"]
+
+
 def test_no_catalog_or_no_models_is_503(client, monkeypatch):
     monkeypatch.setattr(hs, "_catalog", [])
     res = client.post("/hairstyles", json={"image_base64": photo()})
@@ -483,7 +496,7 @@ def test_ai_previews_come_from_the_gpu(client, monkeypatch):
 
     calls = {}
 
-    def fake_render(face_jpeg, ids, timeout=None):
+    def fake_render(face_jpeg, ids, timeout=None, qwen_jpeg=None):
         calls["ids"] = ids
         assert face_jpeg[:2] == b"\xff\xd8"  # a JPEG of the whole photo
         ok = cv2.imencode(".jpg", np.full((64, 64, 3), 90, np.uint8))[1].tobytes()
@@ -496,6 +509,56 @@ def test_ai_previews_come_from_the_gpu(client, monkeypatch):
     shown = [body["default"]["hairstyle_id"]] + [a["hairstyle_id"] for a in body["alternatives"]]
     assert shown == calls["ids"][:-1]  # same order as ranked; the style that failed is left out
     assert all(p["renderer"] == "ai" for p in [body["default"], *body["alternatives"]])
+
+
+def test_complete_your_look_puts_the_hair_on_the_whole_try_on_picture(client, monkeypatch):
+    """24 Nov 2026: hairstyles on the try-on result; only the head window changes, the outfit stays."""
+    from types import SimpleNamespace as P
+
+    from services.hairstyle import gpu_client
+
+    picture = np.zeros((1024, 768, 3), np.uint8)
+    picture[:] = (40, 40, 40)
+    picture[500:] = (200, 60, 30)  # the outfit (blue in BGR)
+
+    class FakePose:
+        def detect(self, img):
+            pts = [P(x=0.5, y=0.5) for _ in range(33)]
+            pts[0], pts[7], pts[8] = P(x=0.5, y=0.12), P(x=0.47, y=0.12), P(x=0.53, y=0.12)
+            pts[11], pts[12] = P(x=0.42, y=0.2), P(x=0.58, y=0.2)
+            return pts, 0.9
+
+    seen = {}
+
+    def fake_render(face_jpeg, ids, timeout=None, full_frame=False, qwen_jpeg=None):
+        seen["full_frame"] = full_frame
+        window = cv2.imdecode(np.frombuffer(face_jpeg, np.uint8), cv2.IMREAD_COLOR)
+        seen["window"] = window.shape
+        red = cv2.imencode(".jpg", np.full(window.shape, (0, 0, 220), np.uint8))[1].tobytes()
+        return {"ok": True, "original": red, "previews": {i: red for i in ids}, "failed": {}}
+
+    monkeypatch.setattr(hs, "_pose", FakePose())
+    monkeypatch.setattr(gpu_client, "enabled", lambda: True)
+    monkeypatch.setattr(gpu_client, "render", fake_render)
+    body = client.post("/hairstyles", json={"image_base64": jpeg_b64(picture), "gender": "female", "count": 2,
+                                            "full_body": True}).json()
+    assert seen["full_frame"] is True and max(seen["window"][:2]) == 1600  # the head window, enlarged
+    shown = cv2.imdecode(np.frombuffer(base64.b64decode(body["default"]["preview_base64"]), np.uint8), 1)
+    original = cv2.imdecode(np.frombuffer(base64.b64decode(body["original_base64"]), np.uint8), 1)
+    assert shown.shape == original.shape == picture.shape  # the whole picture, not a crop
+    assert abs(int(shown[900, 384, 0]) - 200) < 12  # the outfit below the window: untouched
+    assert shown[120, 384, 2] > 150  # the head window: the new picture
+    assert any("head is small" in n for n in body["photo_limits"])  # a 768 x 1024 picture: a small head
+
+
+def test_complete_your_look_without_a_body_says_so(client, monkeypatch):
+    class NoPose:
+        def detect(self, img):
+            return [], 0.0
+
+    monkeypatch.setattr(hs, "_pose", NoPose())
+    res = client.post("/hairstyles", json={"image_base64": photo(), "full_body": True})
+    assert res.status_code == 422 and "couldn't find your head" in res.json()["error"]["message"]
 
 
 def test_gpu_trouble_falls_back_to_the_overlay_and_says_so(client, monkeypatch):
@@ -619,3 +682,44 @@ def test_the_outfit_reaches_the_ranking_and_previews_carry_a_thumbnail(client):
         thumb = cv2.imdecode(np.frombuffer(base64.b64decode(p["thumb_base64"]), np.uint8), cv2.IMREAD_COLOR)
         assert thumb is not None and thumb.shape[1] <= 160  # small, for the wardrobe card
     assert client.post("/hairstyles", json={"image_base64": photo(), "outfit": "x" * 161}).status_code == 422
+
+
+# ── The preset hairstyle gallery (2 Dec 2026, the user: "predefined hairstyles that the user can check and
+#    generate on their face") ─────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_gallery_lists_every_style_with_a_picture_of_the_hair(client):
+    body = client.get("/hairstyles/catalog", params={"gender": "female"}).json()
+    styles = body["styles"]
+    assert styles and all(s["gender"] == "female" for s in styles)
+    assert all(s["thumb_base64"] and s["name"] and s["length"] in ("short", "medium", "long") for s in styles)
+    order = [{"short": 0, "medium": 1, "long": 2}[s["length"]] for s in styles]
+    assert order == sorted(order)  # short first
+    both = client.get("/hairstyles/catalog").json()["styles"]
+    assert len(both) >= len(styles)
+
+
+def test_the_picked_styles_are_drawn_exactly_in_their_order(client, monkeypatch):
+    from services.hairstyle import gpu_client
+
+    calls = {}
+
+    def fake_render(face_jpeg, ids, timeout=None, qwen_jpeg=None):
+        calls["ids"] = ids
+        ok = cv2.imencode(".jpg", np.full((64, 64, 3), 90, np.uint8))[1].tobytes()
+        return {"ok": True, "original": ok, "previews": {i: ok for i in ids}, "failed": {}}
+
+    monkeypatch.setattr(gpu_client, "enabled", lambda: True)
+    monkeypatch.setattr(gpu_client, "render", fake_render)
+    catalog = client.get("/hairstyles/catalog", params={"gender": "female"}).json()["styles"]
+    picked = [catalog[-1]["hairstyle_id"], catalog[0]["hairstyle_id"]]
+    body = client.post("/hairstyles", json={"image_base64": photo(), "gender": "female",
+                                            "style_ids": [*picked, "no-such-style"]}).json()
+    assert calls["ids"] == picked  # exactly the picked ones, in order; an unknown id is skipped
+    assert [body["default"]["hairstyle_id"]] + [a["hairstyle_id"] for a in body["alternatives"]] == picked
+    assert body["default"]["reason"]  # still says why it suits (or doesn't) this face
+
+
+def test_picking_only_unknown_styles_is_a_clear_error(client):
+    res = client.post("/hairstyles", json={"image_base64": photo(), "gender": "female", "style_ids": ["nope"]})
+    assert res.status_code == 422 and res.json()["error"]["code"] == "UNKNOWN_STYLES"

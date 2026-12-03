@@ -38,7 +38,7 @@ supabase/      Supabase CLI config
 ```bash
 cd frontend && flutter analyze && flutter test
 cd backend && .venv-cpu\Scripts\python.exe -m ruff check . && .venv-cpu\Scripts\python.exe -m pytest -q
-cd admin-panel && npm test
+cd admin-panel && npm.cmd test
 ```
 
 GitHub Actions runs the Flutter and backend checks on every push.

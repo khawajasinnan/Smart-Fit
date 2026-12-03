@@ -90,6 +90,11 @@ def gender_garment_conflict(gender: str, garment: str) -> dict | None:
 CATEGORY_MAP: dict[str, str] = {
     # ── MEN — Eastern / Traditional ──
     "shalwar kameez":         "shalwar-kameez",
+    "pathani":                "shalwar-kameez",
+    "pathani suit":           "shalwar-kameez",
+    "kabuli":                 "shalwar-kameez",
+    "kameez":                 "shalwar-kameez",
+    "qameez":                 "shalwar-kameez",
     "shalwar qameez":         "shalwar-kameez",
     "salwar kameez":          "shalwar-kameez",
     "salwar qameez":          "shalwar-kameez",
@@ -109,6 +114,18 @@ CATEGORY_MAP: dict[str, str] = {
     "kurta waistcoat":        "waistcoat",
     "kurta waist coat set":   "waistcoat",
     "kurta waistcoat set":    "waistcoat",
+    "men's inner vest":      "men-vest",
+    "mens inner vest":       "men-vest",
+    "men's vest":            "men-vest",
+    "mens vest":             "men-vest",
+    "men vest":              "men-vest",
+    "vest for men":          "men-vest",
+    "vests for men":         "men-vest",
+    "west for men":          "men-vest",
+    "undershirt":            "men-vest",
+    "undershirts":           "men-vest",
+    "inner vest":            "men-vest",
+    "inner vests":           "men-vest",
     "sherwani":               "sherwani",
     "achkan":                 "sherwani",
     "prince coat":            "prince-coat",
@@ -173,6 +190,59 @@ CATEGORY_MAP: dict[str, str] = {
     "overcoat":               "coat",
     "parka":                  "coat",
     "shorts":                 "shorts",
+    # 29 Nov 2026: every-day kinds that matched nothing (or the wrong thing: "denim jacket" was jeans,
+    # "pathani suit" and "night suit" were men's two-piece suits)
+    "denim jacket":           "jacket",
+    "jean jacket":            "jacket",
+    "leather jacket":         "jacket",
+    "puffer":                 "jacket",
+    "puffer jacket":          "jacket",
+    "gilet":                  "jacket",
+    "windbreaker":            "jacket",
+    "raincoat":               "jacket",
+    "rain coat":              "jacket",
+    "varsity jacket":         "jacket",
+    "shrug":                  "sweater",
+    "cargo":                  "trouser",
+    "cargo pants":            "trouser",
+    "cargo trousers":         "trouser",
+    "tuxedo":                 "two-piece-suit",
+    "tracksuit":              "tracksuit",
+    "tracksuits":             "tracksuit",
+    "track suit":             "tracksuit",
+    "jogging suit":           "tracksuit",
+    "sweatsuit":              "tracksuit",
+    "joggers":                "joggers",
+    "jogger":                 "joggers",
+    "jogger pants":           "joggers",
+    "trackpants":             "joggers",
+    "track pants":            "joggers",
+    "trouser track":          "joggers",
+    "sweatpants":             "joggers",
+    "sweat pants":            "joggers",
+    "sweatshirt":             "sweatshirt",
+    "sweatshirts":            "sweatshirt",
+    "sweat shirt":            "sweatshirt",
+    "leggings":               "leggings",
+    "legging":                "leggings",
+    "tights":                 "leggings",
+    "jeggings":               "leggings",
+    "night suit":             "nightwear",
+    "night suits":            "nightwear",
+    "nightsuit":              "nightwear",
+    "nightwear":              "nightwear",
+    "night wear":             "nightwear",
+    "sleepwear":              "nightwear",
+    "pajama set":             "nightwear",
+    "pyjama set":             "nightwear",
+    "pajamas":                "nightwear",
+    "pyjamas":                "nightwear",
+    "nighty":                 "nightwear",
+    "nightie":                "nightwear",
+    "nightdress":             "nightwear",
+    "night dress":            "nightwear",
+    "loungewear":             "nightwear",
+    "lounge set":             "nightwear",
 
     # ── WOMEN — Eastern / Traditional ──
     "kurti":                  "kurti",
@@ -199,6 +269,7 @@ CATEGORY_MAP: dict[str, str] = {
     "bridal dress":           "bridal",
     "wedding dress":          "bridal",
     "lehenga":                "bridal",
+    "peshwas":                "frock",
     "gharara":                "gharara",
     "sharara":                "sharara",
     "anarkali":               "anarkali",
@@ -214,6 +285,113 @@ CATEGORY_MAP: dict[str, str] = {
     "trouser suit":           "trouser-suit",
     "co-ord set":             "coord-set",
     "coord set":              "coord-set",
+    "co-ord":                 "coord-set",
+    "co-ords":                "coord-set",
+    "co ord":                 "coord-set",
+    "coord":                  "coord-set",
+    "matching set":           "coord-set",
+
+    # ── WOMEN — Western (24 Nov 2026: "crop tops" matched no category, so the profile's Eastern
+    #    suits came back instead). Matched on whole words through CATEGORY_PATTERNS. ──
+    "crop top":               "crop-top",
+    "crop tops":              "crop-top",
+    "croptop":                "crop-top",
+    "croptops":               "crop-top",
+    "crop-top":               "crop-top",
+    "cropped top":            "crop-top",
+    "cropped tops":           "crop-top",
+    "crop tee":               "crop-top",
+    "cropped tee":            "crop-top",
+    "cropped t-shirt":        "crop-top",
+    "tank top":               "tank-top",
+    "tank tops":              "tank-top",
+    "camisole":               "tank-top",
+    "cami":                   "tank-top",
+    "spaghetti top":          "tank-top",
+    "tube top":               "tube-top",
+    "tube tops":              "tube-top",
+    "bandeau":                "tube-top",
+    "halter top":             "halter-top",
+    "halter tops":            "halter-top",
+    "halter neck top":        "halter-top",
+    "off shoulder top":       "off-shoulder-top",
+    "off-shoulder top":       "off-shoulder-top",
+    "off the shoulder top":   "off-shoulder-top",
+    "off shoulder":           "off-shoulder-top",
+    "off-shoulder":           "off-shoulder-top",
+    "blouse":                 "blouse",
+    "blouses":                "blouse",
+    "bodysuit":               "bodysuit",
+    "bodysuits":              "bodysuit",
+    "body suit":              "bodysuit",
+    "bra":                    "bra",
+    "bras":                   "bra",
+    "bralette":               "bra",
+    "bralettes":              "bra",
+    "sports bra":             "bra",
+    "sports bras":            "bra",
+    "underwear":              "underwear",
+    "underpants":             "underwear",
+    "panty":                  "underwear",
+    "panties":                "underwear",
+    "brief":                  "underwear",
+    "briefs":                 "underwear",
+    "boxers":                 "underwear",
+    "boxer shorts":           "underwear",
+    "lingerie":               "underwear",
+    "intimates":              "underwear",
+    "bikini":                 "swimwear",
+    "bikinis":                "swimwear",
+    "swimwear":               "swimwear",
+    "swimsuit":               "swimwear",
+    "swimsuits":              "swimwear",
+    "bathing suit":           "swimwear",
+    "bathing suits":          "swimwear",
+    "swimming costume":       "swimwear",
+    "swimming costumes":      "swimwear",
+    "top":                    "womens-top",
+    "tops":                   "womens-top",
+    "western top":            "womens-top",
+    "western tops":           "womens-top",
+    "ladies top":             "womens-top",
+    "ladies tops":            "womens-top",
+    "skirt":                  "skirt",
+    "skirts":                 "skirt",
+    "mini skirt":             "skirt",
+    "midi skirt":             "skirt",
+    "maxi skirt":             "skirt",
+    "western dress":          "western-dress",
+    "western dresses":        "western-dress",
+    "midi dress":             "western-dress",
+    "mini dress":             "western-dress",
+    "bodycon dress":          "western-dress",
+    "slip dress":             "western-dress",
+    "shirt dress":            "western-dress",
+    "sundress":               "western-dress",
+    "jumpsuit":               "jumpsuit",
+    "jumpsuits":              "jumpsuit",
+    "playsuit":               "jumpsuit",
+    "romper":                 "jumpsuit",
+    "saree":                  "saree",
+    "sari":                   "saree",
+    "palazzo":                "palazzo",
+    "palazzo pants":          "palazzo",
+    "culottes":               "palazzo",
+    "dress pant":             "trouser",
+    "dress pants":            "trouser",
+    # Pakistani usage: a "dress" is often a suit
+    "formal dress":           "ladies-formal",
+    "formal dresses":         "ladies-formal",
+    "pakistani formal":       "ladies-formal",
+    "pakistani formal dress": "ladies-formal",
+    "pakistani formal dresses": "ladies-formal",
+    "party dress":            "ladies-formal",
+    "pakistani dress":        "pret",
+    "pakistani dresses":      "pret",
+    "eastern dress":          "pret",
+    "eastern dresses":        "pret",
+    "desi dress":             "pret",
+    "traditional dress":      "pret",
 
     # ── UNISEX / Accessories ──
     "khussa":                 "khussa",
@@ -275,6 +453,19 @@ CATEGORY_KEYWORDS: dict[str, set[str]] = {
     "shawl":          {"shawl", "pashmina", "stole"},
     "trouser-suit":   {"trouser suit", "pant suit"},
     "coord-set":      {"co-ord", "coord", "matching set"},
+    "crop-top":       {"crop top", "cropped top", "cropped tee", "cropped t-shirt", "croptop"},
+    "tank-top":       {"tank top", "camisole", "cami"},
+    "tube-top":       {"tube top", "bandeau"},
+    "halter-top":     {"halter"},
+    "off-shoulder-top": {"off shoulder", "off-shoulder"},
+    "blouse":         {"blouse"},
+    "bodysuit":       {"bodysuit", "body suit"},
+    "womens-top":     {"top", "tops", "blouse", "cami", "bodysuit"},
+    "skirt":          {"skirt"},
+    "western-dress":  {"dress"},
+    "jumpsuit":       {"jumpsuit", "playsuit", "romper"},
+    "saree":          {"saree", "sari"},
+    "palazzo":        {"palazzo", "culotte"},
     "khussa":         {"khussa", "mojri"},
     "chappal":        {"chappal", "peshawari"},
     "sandal":         {"sandal"},
@@ -283,7 +474,158 @@ CATEGORY_KEYWORDS: dict[str, set[str]] = {
     "perfume":        {"perfume", "fragrance", "attar"},
     "watch":          {"watch"},
     "cap":            {"cap", "topi", "prayer cap"},
+    "men-vest":       {"undershirt", "inner vest"},
+    "bra":            {"bra", "bralette"},
+    "underwear":      {"underwear", "underpants", "panty", "panties", "brief", "briefs",
+                       "boxers", "lingerie", "intimates"},
+    "swimwear":       {"swimwear", "swimsuit", "bikini", "bathing suit", "swimming costume"},
+    "tracksuit":      {"tracksuit", "track suit", "jogging suit", "sweatsuit"},
+    "joggers":        {"jogger", "trackpants", "track pants", "sweatpants", "sweat pants"},
+    "sweatshirt":     {"sweatshirt", "sweat shirt"},
+    "leggings":       {"legging", "tights", "jegging"},
+    "nightwear":      {"night suit", "nightsuit", "nightwear", "sleepwear", "pajama set", "pyjama set", "nighty",
+                       "nightie", "nightdress", "night dress", "loungewear", "lounge set"},
 }
+
+# Women's Western categories and the other new ones are matched on whole words, not substrings
+# ("top" is in "laptop" and "topi", "dress" in "dress pant"), on the product's name, tags and
+# category. A product must match its pattern; for the Western ones an Eastern set never counts.
+_PIECE = r"(tops?|tees?|t-?shirts?|shirts?|polos?|tanks?|camis?|blouses?)"
+CATEGORY_PATTERNS: dict[str, re.Pattern] = {
+    "men-vest": re.compile(
+        r"\b(?:men'?s?|mens|male)\b(?:(?!\b(?:suits?|waist\s?coats?)\b).){0,40}\bvests?\b(?!\s+suits?)|"
+        r"\bvests?\s+for\s+men\b|\b(?:inner\s+vests?|undershirts?)\b"
+    ),
+    "bra": re.compile(r"\b(?:bras?|bralettes?)\b"),
+    "underwear": re.compile(
+        r"\b(?:underwear|underpants|pant(?:y|ies)|briefs?|boxers?|knickers|lingerie|intimates|thongs?)\b"
+    ),
+    "swimwear": re.compile(r"\b(?:swimwear|swimsuits?|bikinis?|bathing suits?|swimming costumes?)\b"),
+    # 29 Nov 2026
+    "tracksuit": re.compile(r"\b(?:track[- ]?suits?|jogging suits?|sweat[- ]?suits?)\b"),
+    "joggers": re.compile(r"\b(?:joggers?|track[- ]?pants?|sweat[- ]?pants?|trouser track)\b"),
+    "sweatshirt": re.compile(r"\bsweat[- ]?shirts?\b"),
+    "leggings": re.compile(r"\b(?:leggings?|tights|jeggings?)\b"),
+    # plain "pajamas" is left out: in Pakistan it is also the kurta's bottom ("Kurta Pajama")
+    "nightwear": re.compile(r"\b(?:night[- ]?suits?|night[- ]?wear|sleep[- ]?wear|p[ay]jama sets?|night(?:y|ie)s?|"
+                            r"night[- ]?dress(?:es)?|lounge[- ]?wear|lounge sets?|pj sets?)\b"),
+    "crop-top": re.compile(rf"\bcrop(ped)?[- ]?{_PIECE}\b|\bcroptops?\b"),
+    "tank-top": re.compile(r"\btank[- ]?tops?\b|\bcamisoles?\b|\bcamis?\b|\bspaghetti\b"),
+    "tube-top": re.compile(r"\btube[- ]?tops?\b|\bbandeau\b"),
+    "halter-top": re.compile(r"\bhalter\b(?!.*\b(dress(es)?|gowns?|jumpsuits?)\b)"),
+    "off-shoulder-top": re.compile(r"\boff[- ](the[- ])?shoulders?\b(?!.*\b(dress(es)?|gowns?|jumpsuits?)\b)"),
+    "blouse": re.compile(r"\bblouses?\b"),
+    "bodysuit": re.compile(r"\bbody[- ]?suits?\b"),
+    "womens-top": re.compile(rf"\btops?\b|\bblouses?\b|\bcamis?\b|\bbody[- ]?suits?\b|\bcrop(ped)?[- ]?{_PIECE}\b"
+                             r"|\btank[- ]?tops?\b|\btube[- ]?tops?\b"),
+    "skirt": re.compile(r"\bskirts?\b"),
+    "western-dress": re.compile(r"(?<!night )(?<!night-)\bdress(es)?\b(?!\s*(pants?|trousers?|shirts?)\b)"),
+    "jumpsuit": re.compile(r"\b(jump|play)[- ]?suits?\b|\brompers?\b"),
+    "saree": re.compile(r"\bsarees?\b|\bsaris?\b"),
+    "palazzo": re.compile(r"\bpalazzos?\b|\bculottes?\b"),
+}
+WESTERN_WOMEN_CATEGORIES = {"crop-top", "tank-top", "tube-top", "halter-top", "off-shoulder-top", "blouse",
+                            "bodysuit", "womens-top", "skirt", "western-dress", "jumpsuit"}
+# an Eastern outfit, whatever else its name says ("Saree & Crop Top", "Kurti Top", "3pc Shirt Trouser")
+_EASTERN_PIECE = re.compile(
+    r"\b(kameez|qameez|shalwar|salwar|kurtas?|kurtis?|unstitched|lawn|khaddar|karandi|dupattas?|lehe?ngas?|"
+    r"ghararas?|shararas?|peshwas|anarkali|angrakha|chikan ?kari|sarees?|saris?|abayas?)\b"
+    r"|\b[23] ?-?pcs?\b|\b(2|3|two|three)[- ]piece\b")
+_EASTERN_DRESS = re.compile(r"\b(suits?|rtw|pret|ready to wear|stitched|formals?|luxury|embroidered|eid|festive|"
+                           r"wedding|bridal|chiffon|organza|jamawar|velvet|shirt, trouser)\b")
+# not clothing at all, though named "top" ("Top ProHD Filter Finish Loose Powder")
+_NOT_CLOTHING = re.compile(r"\b(beauty|powder|foundation|lipsticks?|lip ?gloss|makeup|mascara|perfumes?|"
+                           r"fragrances?|lotions?|serums?|creams?|nail|polish|bags?|wallets?|shoes?|heels|"
+                           r"sandals?|sneakers?|caps?|hats?|socks)\b")
+# what to offer instead when a category has nothing right now (never shown in its place)
+CATEGORY_RELATED: dict[str, list[str]] = {
+    "crop-top": ["tank tops", "t-shirts", "tops"],
+    "tank-top": ["crop tops", "t-shirts", "tops"],
+    "tube-top": ["crop tops", "halter tops", "tank tops"],
+    "halter-top": ["tank tops", "crop tops", "tops"],
+    "off-shoulder-top": ["tops", "blouses", "crop tops"],
+    "blouse": ["tops", "shirts", "kurtis"],
+    "bodysuit": ["tank tops", "tops", "crop tops"],
+    "womens-top": ["t-shirts", "blouses", "kurtis"],
+    "skirt": ["western dresses", "palazzo", "co-ord sets"],
+    "western-dress": ["maxi dresses", "jumpsuits", "co-ord sets"],
+    "jumpsuit": ["co-ord sets", "western dresses", "trouser suits"],
+    "saree": ["lehenga", "party wear", "formal wear"],
+    "palazzo": ["trousers", "co-ord sets", "jeans"],
+    "gharara": ["sharara", "lehenga", "party wear"],
+    "sharara": ["gharara", "palazzo", "party wear"],
+    "tracksuit": ["joggers", "hoodies", "sweatshirts"],
+    "joggers": ["trousers", "shorts", "tracksuits"],
+    "sweatshirt": ["hoodies", "sweaters", "t-shirts"],
+    "leggings": ["palazzo", "trousers", "joggers"],
+    "nightwear": ["co-ord sets", "t-shirts", "shorts"],
+}
+
+
+# fabric or range words: a "Lawn Kurti" is a kurti, a "Pret Kameez Shalwar" a shalwar kameez
+_FABRIC_OR_RANGE = {"lawn-suit", "unstitched", "pret", "ladies-formal", "womens-top", "western-dress", "blouse"}
+
+
+def _garment_type(text: str) -> str | None:
+    """The garment a name states: the first named garment, a fabric or range word only when it's
+    the only one."""
+    normalized = text.lower()
+    found: list[tuple[int, int, str]] = []
+    for phrase in _MULTI_WORD_GARMENTS:
+        m = re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", normalized)
+        if m and not (phrase in ("top", "tops") and _NOT_A_TOP.match(normalized[m.end():])):
+            found.append((m.start(), -len(phrase), CATEGORY_MAP[phrase]))
+    found.sort()
+    specific = [c for _, _, c in found if c not in _FABRIC_OR_RANGE]
+    if specific:
+        return specific[0]
+    generic = [c for _, _, c in found if c not in ("womens-top", "western-dress", "blouse")]
+    return generic[0] if generic else None
+
+
+def related_categories(category: str | None) -> list[str]:
+    """Closest categories to offer when `category` has nothing right now."""
+    return CATEGORY_RELATED.get(category or "", [])
+
+
+def subcategory_of(title: str, category: str | None = None, tags: list[str] | None = None) -> str | None:
+    """The product's own garment type (canonical key), from its name first, then its store category:
+    "crop-top", "gharara", "kurti" ... None when nothing names one. Western pieces in an Eastern set
+    ("Saree & Crop Top") are the set, not the piece."""
+    text = f"{title} {category or ''} {' '.join(tags or [])}".lower()
+    if _NOT_CLOTHING.search(title.lower()):
+        return None
+    for key in ("men-vest", "bra", "underwear", "swimwear", "nightwear", "tracksuit"):
+        if CATEGORY_PATTERNS[key].search(text):
+            return key
+    for key in ("crop-top", "tube-top", "halter-top", "off-shoulder-top", "bodysuit", "tank-top", "jumpsuit",
+                "saree", "palazzo", "skirt", "joggers", "sweatshirt", "leggings"):
+        if CATEGORY_PATTERNS[key].search(title.lower()) and (key in ("saree", "palazzo")
+                                                              or not _EASTERN_PIECE.search(text)):
+            return key
+    for source in (title, category or ""):
+        found = _garment_type(source)
+        if found:
+            return found
+    if not _EASTERN_PIECE.search(text):
+        for key in ("blouse", "western-dress", "womens-top"):
+            if CATEGORY_PATTERNS[key].search(title.lower()):
+                return key
+    return None
+
+
+ADULT_ONLY_CATEGORIES = frozenset({"bra", "underwear"})
+
+
+def requires_adult_access(category: str | None) -> bool:
+    """Whether a requested garment is restricted to adult recommendations."""
+    return category in ADULT_ONLY_CATEGORIES
+
+
+def is_adult_only_product(title: str, category: str | None = None, tags: list[str] | None = None) -> bool:
+    """True for bras and underwear; swimwear is intentionally not in this policy."""
+    return requires_adult_access(subcategory_of(title, category, tags))
+
 
 # Categories that should NEVER co-appear in results.
 # When user asks for category X, products matching any category in set Y are BLOCKED.
@@ -350,6 +692,8 @@ ETHNICITY_KEYWORDS: dict[str, set[str]] = {
     "pathan": {"pathani", "peshawari chappal", "pakol", "chitrali", "peshawari"},
     "saraiki": {"chunri", "bandhani", "saraiki", "multani"},
     "gilgiti": {"choga", "khoi", "hunza", "gilgit"},
+    "kashmiri": {"pheran", "phiran", "kashmiri", "pashmina", "tilla"},
+    "hazarewal": {"makhmal", "hazara"},
 }
 for _key in ETHNICITY_KEYWORDS:
     ETHNICITY_KEYWORDS[_key] |= culture_words(_key)
@@ -379,6 +723,10 @@ BRAND_ALIASES.update(
         "Ideas (Gul Ahmed)": {"ideas", "gul ahmed", "gulahmed"},
         "Maria.B": {"maria b", "maria.b", "mariab"},
         "Bonanza Satrangi": {"bonanza", "satrangi", "bonanza satrangi"},
+        # 29 Nov 2026 stores: "bandana" is also a headscarf, so only the store's own name counts
+        "Bandana": {"bandana.pk", "bandana pk", "bandana store", "bandana brand"},
+        "MTJ (Tariq Jamil)": {"mtj", "tariq jamil"},
+        "Darc Zila": {"darc zila", "darczila"},
     }
 )
 
@@ -436,8 +784,13 @@ def build_search_context(
     # "shalwar kameez" (or the reverse).
     exact_category: str | None = None
     detected_garment: str | None = None
+    # the garment the user named in this message wins over the stylist's trigger (24 Nov 2026: "suggest
+    # me some croptop" came back as shalwar kameez); the trigger fills in when the message names none
+    detected = _detect_garment(user_message or "")
+    if detected:
+        detected_garment, exact_category = detected
     dynamic_garment = str(dynamic_prefs.get("garment") or "").strip()
-    if dynamic_garment:
+    if dynamic_garment and not exact_category:
         detected = _detect_garment(dynamic_garment)
         if detected:
             detected_garment, exact_category = detected
@@ -508,7 +861,8 @@ def build_search_context(
         query_parts = [detected_garment]
     else:
         # Fallback: look for single-word garments in tokens
-        single_word_garments = {k for k in CATEGORY_MAP if " " not in k}
+        # never a bare "top"/"cami" from old chat or the profile ("top picks" is not a garment)
+        single_word_garments = {k for k in CATEGORY_MAP if " " not in k} - {"top", "tops", "cami", "coord"}
         found = sorted(tokens & single_word_garments)
         if found:
             best = found[0]
@@ -543,8 +897,11 @@ def build_search_context(
             budget_min, budget_max = _extract_budget(line)
             if budget_min is not None or budget_max is not None:
                 break
+    # the user's own words first: the stylist's search note can still carry an older size (2 Dec 2026: "3XL"
+    # in the chat kept bringing XL products)
     requested_size = (
-        _extract_size(str(dynamic_prefs.get("size") or ""))
+        _extract_size(user_message)
+        or _extract_size(str(dynamic_prefs.get("size") or ""))
         or _extract_size(current_request_text)
         or _extract_size(chat_combined)
     )
@@ -570,6 +927,8 @@ def build_search_context(
         "construction": construction,
         "outfit_context": outfit_context,
         "ethnicity": (profile.ethnicity or "").lower().strip() if hasattr(profile, 'ethnicity') else "",
+        # a cut asked for in the shopper's own words (slim, oversized, wide leg ...)
+        "fit": detect_fit(f"{user_message} {dynamic_text}"),
     }
 
 
@@ -623,6 +982,11 @@ def _positive_int_or_none(value: object) -> int | None:
     return parsed if parsed >= 0 else None
 
 
+_NOT_A_TOP = re.compile(r"\s*(\d|ten\b|five\b|three\b|picks?\b|brands?\b|rated\b|selling\b|sellers?\b|quality\b|"
+                       r"notch\b|class\b|choices?\b|trending\b|of\b|stores?\b|deals?\b|products?\b|items?\b|"
+                       r"designers?\b|suggestions?\b|options?\b|kurt|kameez|suits?\b|shalwar)")
+
+
 def _detect_garment(text: str) -> tuple[str, str] | None:
     """Return (detected phrase, canonical category) from text.
 
@@ -634,9 +998,11 @@ def _detect_garment(text: str) -> tuple[str, str] | None:
     matches: list[tuple[int, int, str, str]] = []
     for phrase in _MULTI_WORD_GARMENTS:
         pattern = rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])"
-        match = re.search(pattern, normalized)
-        if match:
+        for match in re.finditer(pattern, normalized):
+            if phrase in ("top", "tops") and _NOT_A_TOP.match(normalized[match.end():]):
+                continue  # "top 5 kurtis", "top picks", "top quality": not the garment
             matches.append((match.start(), -len(phrase), phrase, CATEGORY_MAP[phrase]))
+            break
     if not matches:
         return None
     _, _, phrase, category = sorted(matches)[0]
@@ -745,6 +1111,74 @@ def _extract_brands(text: str) -> list[str]:
     return found
 
 
+# ── Cuts / fits (21 Nov 2026, the app's fit guide) ─────────────────────────────
+# fit -> (what a shopper says, what product names say). A fit is only ever read from the
+# shopper's own words; product names that state a cut are matched on whole words.
+FIT_TERMS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "oversized": (
+        ("oversized", "over-sized", "over sized", "oversize", "boxy", "drop shoulder", "drop-shoulder"),
+        ("oversized", "over-sized", "over sized", "oversize", "boxy", "drop shoulder", "drop-shoulder"),
+    ),
+    "wide": (
+        ("wide leg", "wide-leg", "wide fit", "baggy", "palazzo"),
+        ("wide leg", "wide-leg", "wide fit", "baggy", "palazzo", "loose fit", "relaxed fit", "flared", "flare",
+         "bootcut", "boot cut", "culotte", "culottes"),
+    ),
+    "slim": (
+        ("slim fit", "slim-fit", "skinny", "muscle fit"),
+        ("slim fit", "slim-fit", "slim", "skinny", "muscle fit", "super slim", "fitted"),
+    ),
+    "straight": (
+        ("straight fit", "straight leg", "straight-leg", "straight cut"),
+        ("straight fit", "straight leg", "straight-leg", "straight cut", "straight"),
+    ),
+    "regular": (
+        ("regular fit", "regular-fit", "classic fit", "standard fit"),
+        ("regular fit", "regular-fit", "classic fit", "standard fit", "regular"),
+    ),
+}
+# Product words that mean the opposite cut (someone asking for wide-leg never wants skinny).
+FIT_CONFLICTS: dict[str, tuple[str, ...]] = {
+    "slim": ("oversized", "oversize", "boxy", "drop shoulder", "drop-shoulder", "wide leg", "wide-leg", "baggy",
+             "palazzo", "loose fit", "relaxed fit"),
+    "oversized": ("slim fit", "slim-fit", "skinny", "muscle fit", "fitted", "super slim"),
+    "wide": ("slim fit", "slim-fit", "skinny", "super slim"),
+    "straight": ("skinny", "wide leg", "wide-leg", "baggy", "palazzo", "flared", "bootcut", "boot cut"),
+    "regular": ("oversized", "oversize", "boxy", "drop shoulder", "drop-shoulder", "skinny", "slim fit",
+                "slim-fit", "muscle fit"),
+}
+FIT_LABELS = {"slim": "slim-fit", "oversized": "oversized", "wide": "wide-leg", "straight": "straight-fit",
+              "regular": "regular-fit"}
+_BOTTOM_WORD = r"(jeans|denims?|trousers?|pants?|chinos?)"
+
+
+def _has_phrase(text: str, phrase: str) -> bool:
+    return re.search(rf"(?<![a-z]){re.escape(phrase)}(?![a-z])", text) is not None
+
+
+def detect_fit(text: str) -> str | None:
+    """The cut a shopper asked for ("oversized t-shirt", "wide leg jeans", "slim jeans"), or None."""
+    t = (text or "").lower()
+    for fit, (says, _) in FIT_TERMS.items():
+        if any(_has_phrase(t, p) for p in says):
+            return fit
+    # short forms that only mean a cut in front of a bottom: "straight jeans", "slim trousers"
+    for fit, word in (("straight", "straight"), ("slim", "slim"), ("wide", "wide")):
+        if re.search(rf"\b{word}\s+{_BOTTOM_WORD}\b", t):
+            return fit
+    return None
+
+
+def fit_match(product_text: str, fit: str) -> int:
+    """1: the product's name/tags say this cut; -1: they say the opposite cut; 0: they don't say."""
+    t = (product_text or "").lower()
+    if any(_has_phrase(t, p) for p in FIT_TERMS[fit][1]):
+        return 1
+    if any(_has_phrase(t, p) for p in FIT_CONFLICTS.get(fit, ())):
+        return -1
+    return 0
+
+
 def _extract_construction(text: str) -> str | None:
     normalized = text.lower()
     if re.search(r"\bunstitched\b|\bfabric\b|\bcloth only\b", normalized):
@@ -768,20 +1202,22 @@ def _extract_outfit_context(text: str, exact_category: str | None) -> str | None
     return None
 
 
+_SIZE_WORDS = (  # biggest first, whole words: "3xl" / "3 XL" is never read as "XL" (2 Dec 2026, the user's report)
+    ("4XL", re.compile(r"\b(?:4\s*xl|xxxxl|4\s*x\s*l)\b")),
+    ("XXXL", re.compile(r"\b(?:3\s*xl|xxxl|triple\s*xl|3\s*x\s*l)\b")),
+    ("XXL", re.compile(r"\b(?:2\s*xl|xxl|double\s*xl|xx[\s-]*large|2\s*x\s*l)\b")),
+    ("XL", re.compile(r"\b(?:xl|x[\s-]*large|extra[\s-]*large)\b")),
+    ("XS", re.compile(r"\b(?:xs|x[\s-]*small|extra[\s-]*small)\b")),
+    ("L", re.compile(r"\b(?:large|size\s*l|l\s*size)\b|(?<![\w/])l(?![\w/])")),
+    ("M", re.compile(r"\b(?:medium|size\s*m|m\s*size)\b|(?<![\w/])m(?![\w/])")),
+    ("S", re.compile(r"\b(?:small|size\s*s|s\s*size)\b|(?<![\w/'])s(?![\w/'])")),
+)
+
+
 def _extract_size(text: str) -> str | None:
-    normalized = f" {text.lower()} "
-    patterns = [
-        ("4XL", ("4xl", "xxxxl")),
-        ("XXXL", ("xxxl", "3xl", "triple xl")),
-        ("XXL", ("xxl", "2xl", "double xl")),
-        ("XL", ("xl", "x-large", "extra large")),
-        ("L", ("large", " size l ", " l size", " l ")),
-        ("M", ("medium", " size m ", " m size", " m ")),
-        ("S", ("small", " size s ", " s size", " s ")),
-        ("XS", ("xs", "x-small", "extra small")),
-    ]
-    for size, keys in patterns:
-        if any(key in normalized for key in keys):
+    normalized = (text or "").lower()
+    for size, rx in _SIZE_WORDS:
+        if rx.search(normalized):
             return size
     return None
 
@@ -828,11 +1264,37 @@ def product_matches_category(
         if not is_suit:
             return False
 
+    pattern = CATEGORY_PATTERNS.get(exact_category)
+    if pattern is not None:  # whole words on the name, tags and store category
+        name = title.lower()
+        if _NOT_CLOTHING.search(name):
+            return False
+        if pattern.search(name):
+            return True
+        # the store's category only counts when the name itself states no other garment
+        # ("Paneled Collar Dress" filed under jumpsuits is a dress)
+        if any(p.search(name) for k, p in CATEGORY_PATTERNS.items() if k != exact_category):
+            return False
+        if exact_category == "western-dress":  # Eastern stores file coded suits ("KIWI", "HB-404") as "dress"
+            return False
+        return bool(pattern.search(f"{' '.join(tags)} {product_category or ''}".lower()))
+
     acceptable = CATEGORY_KEYWORDS.get(exact_category)
     if not acceptable:
         return True  # unknown category, don't filter
 
     blob = f"{title} {' '.join(tags)} {product_category or ''}".lower()
+    if exact_category == "t-shirt":
+        title_l = title.lower()
+        # a drop-shoulder hoodie, a knit shrug or a tee-and-shorts set is not a t-shirt,
+        # whatever the catalog category says
+        if re.search(r"\b(hoodies?|sweat[ -]?shirts?|sweaters?|jackets?|cardigans?|jumpers?|shrugs?|shorts?)\b", title_l):
+            return False
+        # a button-down "Classic Fit Shirt" isn't either: a shirt counts only as a t-shirt or tee
+        if re.search(r"\bshirts?\b", title_l) and not re.search(r"\bt[- ]?shirts?\b|\btees?\b", title_l):
+            return False
+        # "sweatshirt" contains "tshirt": without this every sweatshirt counted as a t-shirt
+        blob = re.sub(r"sweat[ -]?shirts?", " ", blob)
 
     # Positive: product must contain at least one keyword for this category
     if any(kw in blob for kw in acceptable):
@@ -842,7 +1304,7 @@ def product_matches_category(
     return False
 
 
-_BOTTOM_CATEGORIES = {"jeans", "trouser", "chinos", "shorts"}
+_BOTTOM_CATEGORIES = {"jeans", "trouser", "chinos", "shorts", "joggers", "leggings"}
 _TOP_IN_TITLE = re.compile(
     r"\b(shirts?|t-?shirts?|tees?|tops?|sweaters?|sweatshirts?|hoodies?|jackets?|blazers?|cardigans?|"
     r"pullovers?|polos?|blouses?|kurtas?|kurtis?|vests?|waistcoats?|skirts?|frocks?|jumpsuits?)\b"
@@ -867,6 +1329,13 @@ def product_conflicts_with_category(
         return False
 
     blob = f"{title} {' '.join(tags)}".lower()
+
+    # a crop top, skirt or Western dress is never an Eastern set (24 Nov 2026)
+    if exact_category in WESTERN_WOMEN_CATEGORIES and _EASTERN_PIECE.search(blob):
+        return True
+    # Pakistani stores call their ready-to-wear suits "dresses" ("RTW | DRESS", "Women's Suit")
+    if exact_category == "western-dress" and _EASTERN_DRESS.search(blob):
+        return True
 
     # ── Strict Western ↔ Eastern Hard Block Heuristic ──
     _WESTERN_CATEGORIES = {

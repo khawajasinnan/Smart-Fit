@@ -42,6 +42,7 @@ def upstream_handler(request: httpx.Request) -> httpx.Response:
     echo = {
         "path": request.url.path,
         "user": request.headers.get("x-user-id"),
+        "authorization": request.headers.get("authorization"),
         "body": json.loads(request.content or b"null"),
     }
     return httpx.Response(200, json=echo)
@@ -67,7 +68,12 @@ def test_health(client):
 def test_legacy_recommend_path_is_forwarded_with_body(client):
     res = client.post("/api/v1/scrape/recommend", json={"user_message": "kurta"})
     assert res.status_code == 200
-    assert res.json() == {"path": "/recommend/app", "user": None, "body": {"user_message": "kurta"}}
+    assert res.json() == {
+        "path": "/recommend/app",
+        "user": None,
+        "authorization": None,
+        "body": {"user_message": "kurta"},
+    }
 
 
 def test_cv_and_chat_paths_route_to_their_services(client):
@@ -78,6 +84,19 @@ def test_cv_and_chat_paths_route_to_their_services(client):
 def test_valid_token_forwards_user_id(client):
     res = client.post("/api/v1/chat", json={}, headers={"Authorization": f"Bearer {make_token()}"})
     assert res.json()["user"] == "user-1"
+    assert res.json()["authorization"] is None
+
+
+def test_recommendation_forwards_verified_user_token_only_to_recommendation_service(client):
+    token = make_token()
+    res = client.post(
+        "/api/v1/scrape/recommend",
+        json={"user_message": "bra"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert res.status_code == 200
+    assert res.json()["user"] == "user-1"
+    assert res.json()["authorization"] == f"Bearer {token}"
 
 
 def test_invalid_or_expired_token_is_rejected_even_when_auth_optional(client):
@@ -122,7 +141,7 @@ def test_es256_token_verified_via_jwks(client, monkeypatch):
 
 def test_admin_route_requires_admin(client):
     user = {"Authorization": f"Bearer {make_token()}"}
-    admin = {"Authorization": f"Bearer {make_token(sub='admin-1', email='admin@smartfit.pk')}"}
+    admin = {"Authorization": f"Bearer {make_token(sub='admin-1', email='smartfit.pk1@gmail.com')}"}
     assert client.get("/api/v1/admin/services").status_code == 401
     forbidden = client.get("/api/v1/admin/services", headers=user)
     assert forbidden.status_code == 403
@@ -160,9 +179,14 @@ def test_tryon_requires_login_even_when_auth_is_optional(client):
 def test_tryon_routes_forward_the_user(client):
     headers = {"Authorization": f"Bearer {make_token(sub='tryon-user')}"}
     assert client.post("/api/v1/tryon", json={"a": 1}, headers=headers).json() == {
-        "path": "/tryon", "user": "tryon-user", "body": {"a": 1}}
+        "path": "/tryon", "user": "tryon-user", "authorization": None, "body": {"a": 1}}
     assert client.get("/api/v1/tryon/job-1", headers=headers).json()["path"] == "/tryon/job-1"
     assert client.post("/api/v1/tryon/sign", json={}, headers=headers).json()["path"] == "/tryon/sign"
+    # saved try-ons (29 Nov 2026): "saved" is never taken for a job id
+    assert client.get("/api/v1/tryon/saved", headers=headers).json()["path"] == "/tryon/saved"
+    assert client.post("/api/v1/tryon/saved", json={}, headers=headers).json()["path"] == "/tryon/saved"
+    assert client.delete("/api/v1/tryon/saved/ab12", headers=headers).json()["path"] == "/tryon/saved/ab12"
+    assert client.get("/api/v1/tryon/saved").status_code == 401
 
 
 def test_starting_tryons_has_its_own_tight_rate_limit(client, monkeypatch):
@@ -180,7 +204,7 @@ def test_hairstyle_routes_need_login_and_forward_the_user(client):
     assert client.post("/api/v1/hairstyles/face-check", json={}).status_code == 401
     headers = {"Authorization": f"Bearer {make_token(sub='hair-user')}"}
     assert client.post("/api/v1/hairstyles", json={"a": 1}, headers=headers).json() == {
-        "path": "/hairstyles", "user": "hair-user", "body": {"a": 1}}
+        "path": "/hairstyles", "user": "hair-user", "authorization": None, "body": {"a": 1}}
     assert client.post("/api/v1/hairstyles/face-check", json={}, headers=headers).json()["path"] == "/hairstyles/face-check"
 
 

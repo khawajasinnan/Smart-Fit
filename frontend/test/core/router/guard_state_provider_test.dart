@@ -38,7 +38,7 @@ class _FakeProfileRepository implements ProfileRepository {
 }
 
 const _shopper = UserModel(id: 'u1', email: 'ayesha@example.com');
-const _admin = UserModel(id: 'a1', email: 'Admin@SmartFit.pk');
+const _admin = UserModel(id: 'a1', email: 'SmartFit.PK1@Gmail.com');
 final _complete = UserProfileModel(id: 'u1', profileCompleted: true, dateOfBirth: DateTime(2000, 5, 14));
 const _incomplete = UserProfileModel(id: 'u1');
 

@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smartfit/core/router/route_paths.dart';
 
-/// A screen Zayn can send the user to when he answers "how do I…?" / "where
+/// A screen Zeno can send the user to when he answers "how do I…?" / "where
 /// is…?" (the backend's `open` field; chat_orchestrator/tools.py SCREENS).
 /// Only these: any other value from the server is ignored, never followed.
 enum AppScreenLink {
   home('home', 'Open Home', Icons.home_rounded, RoutePaths.home),
   tryOn('tryon', 'Open Virtual Try-On', Icons.checkroom_rounded, RoutePaths.tryOn),
   hairstyle('hairstyle', 'Open AI Hairstyle', Icons.face_retouching_natural, RoutePaths.hairstyle),
-  chat('chat', 'Chat with Zayn', Icons.auto_awesome_rounded, RoutePaths.chat),
+  chat('chat', 'Chat with your stylist', Icons.chat_bubble_outline_rounded, RoutePaths.chat),
   wardrobe('wardrobe', 'Open Saved', Icons.favorite_rounded, RoutePaths.wardrobe),
   profile('profile', 'Open Profile', Icons.person_rounded, RoutePaths.profile),
   editProfile('edit_profile', 'Edit my profile', Icons.tune_rounded, RoutePaths.profileSetup, opensAbove: true),

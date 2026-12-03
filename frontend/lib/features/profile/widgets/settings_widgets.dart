@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:smartfit/core/constants/app_text_styles.dart';
 import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/shared_widgets/sf_back_button.dart';
@@ -8,7 +9,12 @@ import 'package:smartfit/shared_widgets/sf_glass_card.dart';
 
 /// A titled group of settings rows on one glass card.
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.children, this.index = 0});
+  const SettingsSection({
+    super.key,
+    required this.title,
+    required this.children,
+    this.index = 0,
+  });
 
   final String title;
   final List<Widget> children;
@@ -18,7 +24,9 @@ class SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(Divider(height: 1, indent: 64, color: context.sf.divider));
+      if (i > 0) {
+        rows.add(Divider(height: 1, indent: 64, color: context.sf.divider));
+      }
       rows.add(children[i]);
     }
     return SFEntrance(
@@ -29,12 +37,20 @@ class SettingsSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: AppSpace.xs, bottom: AppSpace.xs),
+              padding: const EdgeInsets.only(
+                left: AppSpace.xs,
+                bottom: AppSpace.xs,
+              ),
               child: Semantics(
                 header: true,
                 child: Text(
-                  title.toUpperCase(),
-                  style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted, letterSpacing: 1.1),
+                  title,
+                  style: context.tt.titleLarge?.copyWith(
+                    fontFamily: AppTextStyles.headlineFont,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: context.sf.ink,
+                  ),
                 ),
               ),
             ),
@@ -88,14 +104,19 @@ class SettingsTile extends StatelessWidget {
                   onTap!();
                 },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.sm,
+            ),
             child: Row(
               children: [
                 Container(
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: context.isDark ? 0.22 : 0.12),
+                    color: color.withValues(
+                      alpha: context.isDark ? 0.22 : 0.12,
+                    ),
                     borderRadius: AppRadius.smAll,
                   ),
                   child: Icon(icon, size: 20, color: color),
@@ -107,12 +128,21 @@ class SettingsTile extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: context.tt.titleSmall?.copyWith(color: destructive ? context.cs.error : context.sf.ink),
+                        style: context.tt.titleSmall?.copyWith(
+                          color: destructive
+                              ? context.cs.error
+                              : context.sf.ink,
+                        ),
                       ),
                       if (subtitle != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(subtitle!, style: context.tt.bodySmall?.copyWith(color: context.sf.textMuted)),
+                          child: Text(
+                            subtitle!,
+                            style: context.tt.bodySmall?.copyWith(
+                              color: context.sf.textMuted,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -120,7 +150,10 @@ class SettingsTile extends StatelessWidget {
                 const SizedBox(width: AppSpace.xs),
                 trailing ??
                     (onTap != null
-                        ? Icon(Icons.chevron_right_rounded, color: context.sf.textMuted)
+                        ? Icon(
+                            Icons.chevron_right_rounded,
+                            color: context.sf.textMuted,
+                          )
                         : const SizedBox.shrink()),
               ],
             ),
@@ -150,9 +183,17 @@ class SettingsPageHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(header: true, child: Text(title, style: context.tt.headlineSmall)),
+                Semantics(
+                  header: true,
+                  child: Text(title, style: context.tt.headlineSmall),
+                ),
                 if (subtitle != null)
-                  Text(subtitle!, style: context.tt.bodyMedium?.copyWith(color: context.sf.textMuted)),
+                  Text(
+                    subtitle!,
+                    style: context.tt.bodyMedium?.copyWith(
+                      color: context.sf.textMuted,
+                    ),
+                  ),
               ],
             ),
           ),

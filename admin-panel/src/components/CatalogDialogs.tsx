@@ -6,7 +6,7 @@ import type { Product } from '../lib/types';
 import { Modal, useAction } from './ui';
 
 interface FormState {
-  retailer: 'outfitters' | 'breakout';
+  retailer: string;
   product_url: string;
   name: string;
   image_url: string;
@@ -39,7 +39,16 @@ function fromProduct(p?: Product): FormState {
 
 /** Add (no product) or edit (product given). The backend validates hosts,
  * price and categories and returns a readable reason when something is off. */
-export function ProductDialog({ product, onClose, onSaved }: { product?: Product; onClose: () => void; onSaved: () => void }) {
+export function ProductDialog({ product, stores = {}, onClose, onSaved }: {
+  product?: Product;
+  /** Every store the catalog knows: key -> display name (the catalog page's `retailer_names`). */
+  stores?: Record<string, string>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  // Breakout first (it has no product feed, so its items are added by hand), then every store by name
+  const storeKeys = Object.keys({ breakout: 'Breakout', ...stores, ...(product ? { [product.retailer]: product.retailer } : {}) })
+    .sort((a, b) => (a === 'breakout' ? -1 : b === 'breakout' ? 1 : (stores[a] ?? a).localeCompare(stores[b] ?? b)));
   const [f, setF] = useState<FormState>(() => fromProduct(product));
   const { busy, run } = useAction();
   const set = (k: keyof FormState) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -68,8 +77,7 @@ export function ProductDialog({ product, onClose, onSaved }: { product?: Product
         <div className="field">
           <label htmlFor="retailer">Retailer</label>
           <select id="retailer" className="select" value={f.retailer} onChange={set('retailer')} disabled={!!product}>
-            <option value="breakout">Breakout</option>
-            <option value="outfitters">Outfitters</option>
+            {storeKeys.map((k) => <option key={k} value={k}>{stores[k] ?? (k === 'breakout' ? 'Breakout' : k)}</option>)}
           </select>
         </div>
         <div className="field">

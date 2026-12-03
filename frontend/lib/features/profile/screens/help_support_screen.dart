@@ -95,8 +95,8 @@ class HelpSupportScreen extends StatelessWidget {
             index: 1,
             child: Padding(
               padding: const EdgeInsets.only(left: AppSpace.xs, bottom: AppSpace.xs),
-              child: Text('FREQUENT QUESTIONS',
-                  style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted, letterSpacing: 1.1)),
+              child: Text('Frequent questions',
+                  style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted, letterSpacing: 0)),
             ),
           ),
           SFEntrance(

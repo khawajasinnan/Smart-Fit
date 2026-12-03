@@ -88,7 +88,7 @@ class CultureStyleCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: context.sf.accentText, size: 20),
+                Icon(Icons.public_rounded, color: context.sf.accentText, size: 20),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Semantics(
@@ -145,6 +145,7 @@ class _OutfitTile extends ConsumerWidget {
     final profile = userId == null ? null : ref.read(profileNotifierProvider(userId)).valueOrNull;
     if (profile == null) return;
     showModalBottomSheet<void>(
+      useRootNavigator: true, // above the floating navbar
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

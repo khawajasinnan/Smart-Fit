@@ -248,6 +248,19 @@ async def storage_list(client: httpx.AsyncClient, bucket: str, prefix: str, _dep
         offset += 100
 
 
+async def storage_download(client: httpx.AsyncClient, bucket: str, path: str) -> bytes | None:
+    """A private object's bytes, or None when it doesn't exist."""
+    try:
+        res = await client.get(f"{_base()}/storage/v1/object/{bucket}/{path.lstrip('/')}",
+                               headers=_service_headers({}), timeout=30.0)
+    except httpx.HTTPError as exc:
+        raise AppError(503, "SERVICE_UNAVAILABLE", "Couldn't reach file storage.") from exc
+    if res.status_code in (400, 404):  # Supabase answers 400 "not found" for a missing object
+        return None
+    _check(res, "storage download")
+    return res.content
+
+
 async def storage_remove(client: httpx.AsyncClient, bucket: str, paths: list[str]) -> None:
     if not paths:
         return

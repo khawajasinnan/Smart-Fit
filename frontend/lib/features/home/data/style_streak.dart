@@ -58,7 +58,7 @@ String challengeFor(DateTime today) => styleChallenges[today.difference(DateTime
 const styleChallenges = [
   'Wear one colour you never pick. Bonus points for confidence.',
   'Style one piece three different ways this week. Start today.',
-  'Ask Zayn for an outfit for your next plan, then actually wear it.',
+  'Ask your stylist for an outfit for your next plan, then actually wear it.',
   'Swap your usual sneakers for something unexpected.',
   'Add one accessory you have been ignoring: a watch, chain or scarf.',
   'Do a 10-second mirror fit check before you leave. Fix one thing.',

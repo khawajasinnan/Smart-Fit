@@ -22,7 +22,7 @@ abstract final class Env {
   static const _definedApiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const _definedFacebookLogin = String.fromEnvironment('FACEBOOK_LOGIN');
 
-  static const _defaultAdminEmail = 'admin@smartfit.pk';
+  static const _defaultAdminEmail = 'smartfit.pk1@gmail.com';
 
   /// Bundled file read by [load] when values weren't passed as defines.
   static const assetPath = 'env/dev.json';

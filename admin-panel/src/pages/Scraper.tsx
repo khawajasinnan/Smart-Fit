@@ -37,7 +37,7 @@ function RetailerCard({ r, onChanged }: { r: ScraperRetailer; onChanged: () => v
     <section className="card stack">
       <div className="card-head" style={{ marginBottom: 0 }}>
         <div>
-          <h2 style={{ textTransform: 'capitalize' }}>{r.retailer}</h2>
+          <h2 style={r.name ? undefined : { textTransform: 'capitalize' }}>{r.name ?? r.retailer}</h2>
           <p>{r.mode === 'feed' ? 'Official product feed (robots.txt respected, 2 s between requests)' : 'Hand-collected CSV import'}</p>
         </div>
         <div className="row">

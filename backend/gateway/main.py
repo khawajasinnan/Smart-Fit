@@ -24,6 +24,7 @@ from gateway.proxy import set_client
 from gateway.routers import (
     account_router,
     admin_router,
+    legal_router,
     auth_router,
     chat_router,
     hairstyle_router,
@@ -88,6 +89,9 @@ app = create_service_app(
     lifespan=lifespan,
 )
 
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+# CORS last = outermost, so EVERY answer carries its headers, a "too large" 413 too (1 Dec 2026: with the size
+# limit outside it, the web app's browser hid the 413 and reported a bare "connection error")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -95,7 +99,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
 
 for module in (
     auth_router,
@@ -110,6 +113,8 @@ for module in (
     admin_router,
 ):
     app.include_router(module.router, prefix="/api/v1")
+# the public /privacy and /data-deletion pages (Facebook Login needs both URLs; 1 Dec 2026)
+app.include_router(legal_router.router)
 
 
 if __name__ == "__main__":

@@ -41,7 +41,9 @@ test.describe.serial('try-on, look score and a matching hairstyle', () => {
     // studio shot (a model photo gets none), so it is photographed when it appears, not required
     const fitting = await seen(page, 'Fitting your garment').waitFor({ timeout: 90_000 }).then(() => true, () => false);
     if (fitting) await snap(page, '05-fitting-preview');
-    await expect(button(page, 'Score this look')).toBeVisible({ timeout: 240_000 });
+    // the result's heading (the buttons are further down since the rating card, 22 Nov 2026, and Flutter
+    // builds only what is on screen)
+    await expect(seen(page, /^Your (360° )?try-on$/)).toBeVisible({ timeout: 240_000 }); // not "Creating your try-on"
     if (await seen(page, 'How it was fitted').isVisible()) {
       await scrollTo(page, seen(page, 'How it was fitted'));
       await snap(page, '05-how-it-was-fitted');
@@ -58,6 +60,22 @@ test.describe.serial('try-on, look score and a matching hairstyle', () => {
     await scrollTo(page, button(page, 'Save to wardrobe'));
     await button(page, 'Save to wardrobe').click();
     await expect(button(page, 'Saved to wardrobe')).toBeVisible();
+  });
+
+  test('SFR-034: she rates the try-on and lets SmartFit learn from it', async () => {
+    // 22 Nov 2026, learning from real users: stars + an opt-in to keep the photos for retraining
+    // (they go with her account when the test shoppers are deleted)
+    await scrollTo(page, seen(page, 'How did the try-on turn out?'));
+    const five = page.getByRole('button', { name: '5 stars' }).first();
+    await scrollTo(page, five);
+    await five.click();
+    const consent = page.getByRole('checkbox', { name: /Let SmartFit learn from this try-on/ });
+    await scrollTo(page, consent);
+    await consent.click();
+    await scrollTo(page, button(page, 'Send rating'));
+    await button(page, 'Send rating').click();
+    await expect(seen(page, /SmartFit will learn from this try-on/)).toBeVisible({ timeout: 30_000 });
+    await page.mouse.wheel(0, -4000);
   });
 
   test('SFR-032/033/034: look score with hints; stars, corrections and a comment', async () => {

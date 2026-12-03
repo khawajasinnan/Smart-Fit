@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smartfit/core/constants/api_endpoints.dart';
 import 'package:smartfit/core/router/app_router.dart';
-import 'package:smartfit/shared_widgets/clothing_pattern_background.dart';
 import 'package:smartfit/features/admin/data/admin_repository.dart';
 
 class AdminPanelScreen extends ConsumerStatefulWidget {
@@ -264,7 +263,6 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
             ? const Center(child: SFLoader(label: 'Loading admin data…'))
             : Stack(
                 children: [
-                  const Positioned.fill(child: ClothingPatternBackground()),
                   TabBarView(
                     children: [
                       _overviewTab(flagged, banned, suspended),
@@ -379,7 +377,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           child,
@@ -406,7 +404,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
           const SizedBox(height: 10),
           Text(
             value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
           ),
           Text(label, style: TextStyle(color: context.cs.outline)),
         ],
@@ -515,7 +513,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
               Expanded(
                 child: Text(
                   userName,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               Text(message['role'].toString().toUpperCase()),

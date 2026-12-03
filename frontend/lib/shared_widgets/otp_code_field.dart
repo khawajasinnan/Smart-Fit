@@ -160,7 +160,7 @@ class _DigitBox extends StatelessWidget {
     final borderColor = error
         ? context.cs.error
         : active
-            ? AppColors.accent600
+            ? AppColors.rose
             : digit != null
                 ? context.cs.primary.withValues(alpha: 0.5)
                 : sf.divider;
@@ -174,7 +174,7 @@ class _DigitBox extends StatelessWidget {
         color: sf.surfaceElevated,
         borderRadius: AppRadius.mdAll,
         border: Border.all(color: borderColor, width: active || error ? 2 : 1.2),
-        boxShadow: active ? AppShadows.glow(AppColors.accent600, opacity: 0.18) : null,
+        boxShadow: active ? AppShadows.glow(AppColors.rose, opacity: 0.18) : null,
       ),
       child: Text(
         digit ?? '',

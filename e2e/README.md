@@ -20,6 +20,7 @@ requirements from sign-up to the admin panel (SRDS 4.3.6). The per-SFR results a
 | `08-account-man` | A man's onboarding, deactivate → reactivate, then **real deletion** (SFR-006, 008) |
 | `09-colours-culture` | Home's "Your <culture> style" looks + store search; the skin tone analyzer saving shade and undertone |
 | `10-admin` | Admin panel: dashboard, users (search, view, suspend + lift, delete guard), feedback, catalog, scraping (SFR-039–042) |
+| `11-design-tour` | The 21 Nov redesign in light and dark: landing page with the 3D showcase, Home's studio cards, product cards, the fit guide and its sheet, every tab (screenshots `screens/tour-*.png`) |
 
 The tests serve the web build themselves on **port 5055** (not 5000, which `flutter run` uses for Google
 sign-in; a debug app running there must not be picked up).
@@ -75,13 +76,13 @@ talks to Zayn; the other files don't need Gemini.
 
 ```
 cd e2e
-npm install
-npx playwright install chromium
-npx playwright test
-npx playwright show-report
+npm.cmd install
+npx.cmd playwright install chromium
+npx.cmd playwright test
+npx.cmd playwright show-report
 ```
 
-One file: `npx playwright test tests/06-wardrobe.spec.ts`.
+One file: `npx.cmd playwright test tests/06-wardrobe.spec.ts`.
 
 ## After testing
 

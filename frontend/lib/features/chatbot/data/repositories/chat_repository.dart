@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:smartfit/core/utils/standard_size.dart';
 import 'package:smartfit/features/profile/data/repositories/profile_repository.dart';
 import 'package:smartfit/core/constants/api_endpoints.dart';
 import 'package:smartfit/features/chatbot/data/models/chat_message_model.dart';
@@ -176,6 +177,7 @@ class ChatRepository {
     String chatContext = '',
     Map<String, dynamic>? dynamicPrefs,
     Map<String, dynamic>? taste,
+    List<String> excludeIds = const [],
   }) async {
     final profile = await _loadFullProfile(userId);
     if (profile == null) {
@@ -194,40 +196,24 @@ class ChatRepository {
       chatContext: chatContext,
       dynamicPrefs: dynamicPrefs,
       taste: taste,
+      excludeIds: excludeIds,
     );
   }
 
+  /// The profile's size exactly as the backend works it out (usual size, else measurements up to 4XL),
+  /// so the chat's "your profile size is ..." is the size the try-on checks (2 Dec 2026).
   Future<String?> inferProfileSize(String userId) async {
     final profile = await _loadFullProfile(userId);
     if (profile == null) return null;
-    final chest = profile.chestCm;
-    final waist = profile.waistCm;
-    final height = profile.heightCm;
-    final weight = profile.weightKg;
-    if (chest != null && chest > 0) {
-      final inches = chest / 2.54;
-      if (inches <= 35) return 'S';
-      if (inches <= 37) return 'M';
-      if (inches <= 39) return 'L';
-      if (inches <= 41) return 'XL';
-      if (inches <= 43) return 'XXL';
-      if (inches <= 45) return 'XXXL';
-      return '4XL';
-    }
-    if (waist != null && waist > 0) {
-      if (waist < 70) return 'S';
-      if (waist < 78) return 'M';
-      if (waist < 86) return 'L';
-      return 'XL';
-    }
-    if (height != null && weight != null && height > 0 && weight > 0) {
-      final bmi = weight / ((height / 100) * (height / 100));
-      if (bmi < 20) return 'S';
-      if (bmi < 25) return 'M';
-      if (bmi < 30) return 'L';
-      return 'XL';
-    }
-    return null;
+    return standardSize(
+      gender: profile.gender,
+      usualSize: profile.usualSize,
+      chestCm: profile.chestCm,
+      waistCm: profile.waistCm,
+      hipCm: profile.hipCm,
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+    );
   }
 
   /// Reset the AI chat session (start fresh)

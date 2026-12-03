@@ -69,3 +69,18 @@ def test_csv_import_reports_row_problems(client):
     body = res.json()
     assert body["stored"] == 2 and body["stored_in"] == "snapshot"  # the template's example row is valid too
     assert client.post("/catalog/import-csv", json={"retailer": "outfitters", "csv_text": csv_text}).status_code == 422
+
+
+def test_any_known_store_can_be_added_and_every_store_is_named(client):
+    """1 Dec 2026: the admin panel offered only Outfitters and Breakout (the catalog has 70 stores)."""
+    mtj = {**NEW, "retailer": "mtj", "product_url": "https://mtjonline.com/products/test-kurta",
+           "name": "TEST KURTA"}
+    assert client.post("/catalog/products", json=mtj).status_code == 201
+    listing = client.get("/catalog/products", params={"retailer": "mtj"}).json()
+    assert listing["total"] == 1 and listing["by_retailer"]["mtj"] == 1
+    assert listing["retailer_names"]["mtj"] == "MTJ (Tariq Jamil)"
+    assert listing["retailer_names"]["breakout"] == "Breakout"
+    # a store the catalog doesn't know, or a link to another site, is still refused
+    assert client.post("/catalog/products", json={**mtj, "retailer": "nowhere"}).status_code == 400
+    wrong_site = {**mtj, "product_url": "https://example.com/products/x"}
+    assert client.post("/catalog/products", json=wrong_site).status_code == 400

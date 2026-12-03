@@ -17,7 +17,7 @@ data:
   SCRAPER_URL: "http://scraper:8003"
   # Behaviour
   AUTH_REQUIRED: "true"
-  ADMIN_EMAILS: "admin@smartfit.pk"
+  ADMIN_EMAILS: "smartfit.pk1@gmail.com"
   CORS_ORIGINS: "*"
   DEBUG: "false"
   GEMINI_MODEL: "gemini-2.5-flash"

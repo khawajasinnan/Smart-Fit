@@ -72,6 +72,8 @@ def main(argv=None) -> int:
     ap.add_argument("--steps", type=int, default=30)
     ap.add_argument("--guidance", type=float, default=2.0)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--baseline-adapter", default="",
+                    help="compare against this adapter (e.g. the live one) instead of no adapter: base_* is then it")
     args = ap.parse_args(argv)
     sys.path.insert(0, str(Path(args.repo).resolve()))
     import lpips
@@ -86,6 +88,8 @@ def main(argv=None) -> int:
 
     c = load_components(args.base, Path(args.weights_dir) / args.base.replace("/", "--"))
     model = PeftModel.from_pretrained(c.unet, args.adapter)
+    if args.baseline_adapter:  # 25 Nov 2026: a fine-tuned adapter is judged against the live one
+        model.load_adapter(args.baseline_adapter, adapter_name="baseline")
     model.eval()
     pipe = build_pipeline(c, args.base, model.get_base_model())
     lpips_net = lpips.LPIPS(net="alex", verbose=False).eval()
@@ -101,11 +105,13 @@ def main(argv=None) -> int:
         images = {}
         for variant in ("base", "lora"):
             started = time.time()
-            if variant == "base":
+            if variant == "base" and not args.baseline_adapter:
                 with model.disable_adapter():
                     img = generate(pipe, person, garment, mask, pose, r["garment_caption"], args.seed,
                                    args.steps, args.guidance)
             else:
+                if args.baseline_adapter:
+                    model.set_adapter("baseline" if variant == "base" else "default")
                 img = generate(pipe, person, garment, mask, pose, r["garment_caption"], args.seed,
                                args.steps, args.guidance)
             img.save(out / "images" / variant / f"{sid}.png")
@@ -132,7 +138,8 @@ def main(argv=None) -> int:
     }
     sheet(rows).save(out / "sheet.jpg", quality=90)
     (out / "results.json").write_text(json.dumps({
-        "adapter": args.adapter, "manifest": args.manifest, "steps": args.steps, "guidance": args.guidance,
+        "adapter": args.adapter, "baseline": args.baseline_adapter or "no adapter (pretrained IDM-VTON)",
+        "manifest": args.manifest, "steps": args.steps, "guidance": args.guidance,
         "seed": args.seed, "prompt": "model is wearing <caption> / a photo of <caption>",
         "summary": summary, "samples": results}, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))

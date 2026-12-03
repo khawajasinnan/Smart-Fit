@@ -275,7 +275,7 @@ class _ScanAnalysisScreenState extends ConsumerState<ScanAnalysisScreen> with Ti
                 ? SFButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: _run)
                 : SFButton(
                     label: 'Send to stylist',
-                    icon: Icons.auto_awesome_rounded,
+                    icon: Icons.chat_bubble_outline_rounded,
                     isLoading: !done,
                     onPressed: done ? () => _finish(withAnalysis: true) : null,
                   ),
@@ -304,7 +304,7 @@ class _BeamPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            AppColors.primary600.withValues(alpha: 0.28),
+            AppColors.rose.withValues(alpha: 0.28),
             Colors.transparent,
           ],
         ).createShader(band),
@@ -314,7 +314,7 @@ class _BeamPainter extends CustomPainter {
       Offset(size.width, y),
       Paint()
         ..strokeWidth = 2
-        ..color = kBrandLime,
+        ..color = kBrandRose,
     );
     // faint grid: "measuring"
     final grid = Paint()
@@ -400,7 +400,7 @@ class _Legend extends StatelessWidget {
         item(kMediaPipeColor, 'MediaPipe'),
         item(kHrnetColor, 'HRNet'),
         item(kFaceMeshColor, 'Face mesh'),
-        item(kBrandLime, 'Measurements'),
+        item(kBrandRose, 'Measurements'),
       ],
     );
   }
@@ -497,7 +497,7 @@ class _ResultTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: swatch ?? AppColors.primary600.withValues(alpha: 0.12),
+                color: swatch ?? AppColors.rose.withValues(alpha: 0.12),
                 borderRadius: AppRadius.smAll,
               ),
               child: swatch == null

@@ -53,6 +53,9 @@ class HairstylePreview {
     required this.image,
     this.isAi = false,
     this.thumbBase64,
+    this.traits = '',
+    this.faceReason = '',
+    this.outfitReason = '',
   });
 
   factory HairstylePreview.fromJson(Map<String, dynamic> json) => HairstylePreview(
@@ -64,7 +67,17 @@ class HairstylePreview {
         image: base64Decode(json['preview_base64'] as String? ?? ''),
         isAi: json['renderer'] == 'ai',
         thumbBase64: json['thumb_base64'] as String?,
+        traits: json['traits'] as String? ?? '',
+        faceReason: json['face_reason'] as String? ?? '',
+        outfitReason: json['outfit_reason'] as String? ?? '',
       );
+
+  /// What makes the style, e.g. "chin length, rounded, soft bangs" (24 Nov 2026).
+  final String traits;
+
+  /// Why it suits this face, and (when an outfit was chosen) this outfit.
+  final String faceReason;
+  final String outfitReason;
 
   final String id;
   final String name;
@@ -93,7 +106,19 @@ class HairstyleResult {
     this.hairTextureSource = 'unknown',
     this.isAi = false,
     this.note = '',
+    this.faceAnalysis = const [],
+    this.photoLimits = const [],
+    this.colourTip = '',
   });
+
+  /// A hair colour that suits the profile's skin tone (3 Dec 2026); empty when the skin isn't known.
+  final String colourTip;
+
+  /// The face as measured: "Broad forehead", "Pointed chin" ... (24 Nov 2026)
+  final List<String> faceAnalysis;
+
+  /// What in the photo made the reading or the preview less exact.
+  final List<String> photoLimits;
 
   factory HairstyleResult.fromJson(Map<String, dynamic> json) {
     final first = json['default'];
@@ -113,6 +138,9 @@ class HairstyleResult {
       hairTextureSource: json['hair_texture_source'] as String? ?? 'unknown',
       isAi: json['renderer'] == 'ai',
       note: json['note'] as String? ?? '',
+      faceAnalysis: [for (final s in json['face_analysis'] as List<dynamic>? ?? const []) if (s is String) s],
+      photoLimits: [for (final s in json['photo_limits'] as List<dynamic>? ?? const []) if (s is String) s],
+      colourTip: json['colour_tip'] as String? ?? '',
     );
   }
 
@@ -163,3 +191,38 @@ const kFaceShapeMeaning = {
   'Oblong': 'Noticeably longer than wide, with straight sides.',
   'Diamond': 'Wide cheekbones with a narrower forehead and chin.',
 };
+
+/// One style in the preset gallery (GET /hairstyles/catalog, 2 Dec 2026): pick it and see it on your face.
+class CatalogStyle {
+  const CatalogStyle({
+    required this.id,
+    required this.name,
+    required this.length,
+    this.traits = '',
+    this.gender = '',
+    this.bangs = false,
+    this.wavy = false,
+    this.thumbBase64 = '',
+  });
+
+  factory CatalogStyle.fromJson(Map<String, dynamic> json) => CatalogStyle(
+        id: json['hairstyle_id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        length: json['length'] as String? ?? '',
+        traits: json['traits'] as String? ?? '',
+        gender: json['gender'] as String? ?? '',
+        bangs: json['bangs'] == true,
+        wavy: json['wavy'] == true,
+        thumbBase64: json['thumb_base64'] as String? ?? '',
+      );
+
+  final String id;
+  final String name;
+  final String length; // short | medium | long
+  final String traits;
+  final String gender;
+  final bool bangs;
+  final bool wavy;
+  final String thumbBase64; // the hair alone (JPEG)
+}
+

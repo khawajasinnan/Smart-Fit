@@ -22,7 +22,7 @@ import 'package:smartfit/features/recommendation/providers/taste_feedback_provid
 import 'package:smartfit/features/recommendation/taste_profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Zayn's voice, learning from feedback, and her daily notifications (spec §23.15).
+/// Zeno's voice, learning from feedback, and her daily notifications (spec §23.15).
 
 class FakeTts implements ZaynTtsEngine {
   final spoken = <String>[];
@@ -99,7 +99,7 @@ void main() {
       expect(zaynGreeting('  '), 'Hello! What kind of clothes are you looking for today?');
     });
 
-    testWidgets('the hero shows the sound animation while Zayn talks', (tester) async {
+    testWidgets('the hero shows the sound animation while Zeno talks', (tester) async {
       final tts = FakeTts();
       final container = ProviderContainer(overrides: [
         zaynVoiceProvider.overrideWith((ref) => ZaynVoice(engine: tts, loadPrefs: false)),
@@ -154,6 +154,7 @@ void main() {
       expect(taste['excluded_product_ids'],
           containsAll(['c', 'https://zeen.pk/products/c', 'e', 'https://lulusar.pk/products/e']));
       expect(tasteProfileText(taste), allOf(contains('Brands they loved: saya'), contains('Style lean')));
+      expect(taste['liked_product_ids'], ['b', 'a']); // newest love first, for FashionCLIP look-alikes
     });
 
     test('a budget answer beats the average loved price', () {
@@ -270,7 +271,7 @@ void main() {
       expect(night.roast, const TimeOfDay(hour: 14, minute: 0));
     });
 
-    test('Zayn reacts to the answer when the app opens', () {
+    test('Zeno reacts to the answer when the app opens', () {
       final feedback = {'t': 'feedback', 'p': {'brand': 'Saya'}};
       expect(zaynReactionTo(feedback, loveActionId)!.mood, ZaynMood.love);
       expect(zaynReactionTo(feedback, loveActionId)!.quip, contains('Saya'));

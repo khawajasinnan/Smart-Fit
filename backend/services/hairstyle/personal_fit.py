@@ -35,8 +35,11 @@ OUTFIT_STYLES: tuple[tuple[str, re.Pattern[str]], ...] = (
                            r"festive|wedding|mehndi|chiffon|organza|embellished)\b", re.I)),
     # everyday eastern fabrics before "suit": a 2-piece lawn suit is day wear, not formal
     ("casual", re.compile(r"\b(lawn|khaddar|khaddi|cotton|cambric|linen|kurtis?)\b", re.I)),
-    ("formal", re.compile(r"\b(sherwani|prince ?coat|pent ?coat|suit|blazer|tuxedo|waistcoat|formal shirt|"
+    ("formal", re.compile(r"\b(sherwani|prince ?coat|pent ?coat|blazer|tuxedo|waistcoat|formal shirt|"
                           r"dress shirt|three ?piece|two ?piece suit)\b", re.I)),
+    # 24 Nov 2026: a kameez shalwar or kurta got no outfit reason at all
+    ("eastern", re.compile(r"\b(kameez|qameez|shalwar|salwar|kurtas?|pajama|pyjama)\b", re.I)),
+    ("formal", re.compile(r"\bsuits?\b", re.I)),
     ("sporty", re.compile(r"\b(active ?wear|activewear|track ?suit|tracksuit|trackpants?|gym|sports?|athletic|"
                           r"running|training)\b", re.I)),
     ("casual", re.compile(r"\b(t-?shirts?|tees?|hoodies?|sweatshirts?|jeans|denim|joggers?|shorts|polo|graphic|"
@@ -91,6 +94,9 @@ def personal_fit(f: StyleFeatures, hair_length: str | None, hair_wavy: bool | No
     elif style == "casual" and (f.wavy or f.bangs or f.length == "short"):
         delta += 0.05
         reasons.append("relaxed, like your casual outfit")
+    elif style == "eastern" and neat:
+        delta += 0.05
+        reasons.append("neat and polished, like your eastern outfit")
     elif style == "sporty" and f.length == "short":
         delta += 0.05
         reasons.append("short and easy with your sporty outfit")

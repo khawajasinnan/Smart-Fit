@@ -5,7 +5,7 @@ import 'package:smartfit/features/recommendation/data/models/product_recommendat
 /// category and title; Eastern is checked first so a "lawn shirt" or a
 /// "kurta" lands in Eastern, not Tops.
 enum WardrobeCategory {
-  eastern('Eastern', Icons.auto_awesome_rounded),
+  eastern('Eastern', Icons.checkroom_outlined),
   dresses('Dresses', Icons.checkroom_rounded),
   outerwear('Outerwear', Icons.ac_unit_rounded),
   tops('Tops', Icons.dry_cleaning_rounded),

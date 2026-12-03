@@ -25,21 +25,21 @@ class TasteQuiz {
 const tasteQuizzes = <TasteQuiz>[
   TasteQuiz(
     id: 'eastern_western',
-    question: 'Quick vibe check, bestie: Eastern or Western? 👀',
-    a: ('eastern', 'Eastern ✨'),
-    b: ('western', 'Western 😎'),
+    question: 'Quick vibe check, bestie: Eastern or Western?',
+    a: ('eastern', 'Eastern'),
+    b: ('western', 'Western'),
   ),
   TasteQuiz(
     id: 'palette',
-    question: 'Soft pastels or loud and bold colours? Be honest 💅',
-    a: ('pastels', 'Pastels 🌸'),
-    b: ('bold', 'Bold 🔥'),
+    question: 'Soft pastels or loud and bold colours? Be honest',
+    a: ('pastels', 'Pastels'),
+    b: ('bold', 'Bold'),
   ),
   TasteQuiz(
     id: 'budget',
-    question: 'Shopping mood this week: smart saver or full splurge? 💸',
-    a: ('under5k', 'Under 5k 🤑'),
-    b: ('splurge', 'Splurge 💎'),
+    question: 'Shopping mood this week: smart saver or full splurge?',
+    a: ('under5k', 'Under 5k'),
+    b: ('splurge', 'Splurge'),
   ),
 ];
 
@@ -112,6 +112,12 @@ Map<String, dynamic>? buildTasteProfile({
     if (excluded.length >= 498) break;
   }
 
+  // the loved products themselves, newest first: FashionCLIP ranks look-alikes higher (1 Dec 2026)
+  final likedIds = <String>{
+    for (final p in loved.reversed)
+      if (p.id.isNotEmpty) p.id,
+  }.take(20).toList();
+
   final taste = <String, dynamic>{
     if (likedBrands.isNotEmpty) 'liked_brands': likedBrands,
     if (dislikedBrands.isNotEmpty) 'disliked_brands': dislikedBrands,
@@ -122,6 +128,7 @@ Map<String, dynamic>? buildTasteProfile({
     if (lean == 'eastern' || lean == 'western') 'style_lean': lean,
     'price_point': ?pricePoint,
     if (excluded.isNotEmpty) 'excluded_product_ids': excluded.toList(),
+    if (likedIds.isNotEmpty) 'liked_product_ids': likedIds,
   };
   return taste.isEmpty ? null : taste;
 }

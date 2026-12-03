@@ -14,6 +14,7 @@ import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/core/utils/validators.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
 import 'package:smartfit/features/auth/widgets/social_sign_in_buttons.dart';
+import 'package:smartfit/features/auth/widgets/auth_mascot_note.dart';
 import 'package:smartfit/features/auth/widgets/password_requirements.dart';
 import 'package:smartfit/shared_widgets/notice_banner.dart';
 import 'package:smartfit/shared_widgets/otp_code_field.dart';
@@ -96,13 +97,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
   }
 
-  void _back() => _verifyStep ? _showDetails() : Navigator.of(context).maybePop();
+  void _back() =>
+      _verifyStep ? _showDetails() : Navigator.of(context).maybePop();
 
   static String? _validateUsername(String? v) {
     final value = v?.trim().toLowerCase() ?? '';
-    if (value.isEmpty) return 'Username is required';
-    if (RegExp(r'\s').hasMatch(v ?? '')) return 'Username cannot contain spaces';
-    if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(value)) return 'Use 3-24 letters, numbers, or underscore';
+    if (value.isEmpty) {
+      return 'Username is required';
+    }
+    if (RegExp(r'\s').hasMatch(v ?? '')) {
+      return 'Username cannot contain spaces';
+    }
+    if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(value)) {
+      return 'Use 3-24 letters, numbers, or underscore';
+    }
     return null;
   }
 
@@ -133,7 +141,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       try {
         await auth.signOut();
       } catch (_) {
-        setState(() => _error = 'Could not clear the previous session. Please try again.');
+        setState(
+          () => _error =
+              'Could not clear the previous session. Please try again.',
+        );
         return;
       }
     }
@@ -158,13 +169,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _verify() async {
-    if (_otpCtrl.text.length != 6 || ref.read(authNotifierProvider).status == AuthStatus.loading) return;
+    if (_otpCtrl.text.length != 6 ||
+        ref.read(authNotifierProvider).status == AuthStatus.loading) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _error = null;
       _info = null;
     });
-    final ok = await ref.read(authNotifierProvider.notifier).verifySignupOtp(email: _email, otp: _otpCtrl.text);
+    final ok = await ref
+        .read(authNotifierProvider.notifier)
+        .verifySignupOtp(email: _email, otp: _otpCtrl.text);
     // Verified and signed in: next is the mandatory profile (SFR-006).
     if (ok && mounted) context.go(RoutePaths.profileSetup);
   }
@@ -189,7 +205,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
       _info = null;
     });
-    final ok = await ref.read(authNotifierProvider.notifier).resendSignupOtp(email: _email);
+    final ok = await ref
+        .read(authNotifierProvider.notifier)
+        .resendSignupOtp(email: _email);
     if (!mounted) return;
     setState(() {
       _resending = false;
@@ -200,7 +218,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loading = ref.watch(authNotifierProvider).status == AuthStatus.loading;
+    final loading =
+        ref.watch(authNotifierProvider).status == AuthStatus.loading;
     final canPop = Navigator.of(context).canPop();
 
     ref.listen<AuthStateModel>(authNotifierProvider, (prev, next) {
@@ -219,7 +238,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.xs, AppSpace.gutter, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xxs,
+                AppSpace.xs,
+                AppSpace.gutter,
+                0,
+              ),
               child: Row(
                 children: [
                   SizedBox(
@@ -227,32 +251,42 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     height: 48,
                     child: _verifyStep || canPop
                         ? IconButton(
-                            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
                             onPressed: _back,
                             icon: const Icon(Icons.arrow_back_rounded),
                           )
                         : null,
                   ),
                   const SizedBox(width: AppSpace.xs),
-                  Expanded(child: SFStepProgress(step: _verifyStep ? 2 : 1, total: 2)),
+                  Expanded(
+                    child: SFStepProgress(step: _verifyStep ? 2 : 1, total: 2),
+                  ),
                 ],
               ),
             ),
             Expanded(
               child: PageTransitionSwitcher(
-                duration: context.reduceMotion ? Duration.zero : AppDurations.slow,
+                duration: context.reduceMotion
+                    ? Duration.zero
+                    : AppDurations.slow,
                 reverse: !_verifyStep,
                 // Expand: the default centred, loose Stack shrinks a short
                 // step to its content and centres it vertically.
-                layoutBuilder: (entries) => Stack(fit: StackFit.expand, children: entries),
-                transitionBuilder: (child, primary, secondary) => SharedAxisTransition(
-                  animation: primary,
-                  secondaryAnimation: secondary,
-                  transitionType: SharedAxisTransitionType.horizontal,
-                  fillColor: Colors.transparent,
-                  child: child,
-                ),
-                child: _verifyStep ? _verifyView(loading) : _detailsView(loading, canPop),
+                layoutBuilder: (entries) =>
+                    Stack(fit: StackFit.expand, children: entries),
+                transitionBuilder: (child, primary, secondary) =>
+                    SharedAxisTransition(
+                      animation: primary,
+                      secondaryAnimation: secondary,
+                      transitionType: SharedAxisTransitionType.horizontal,
+                      fillColor: Colors.transparent,
+                      child: child,
+                    ),
+                child: _verifyStep
+                    ? _verifyView(loading)
+                    : _detailsView(loading, canPop),
               ),
             ),
           ],
@@ -267,7 +301,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final sf = context.sf;
     return SingleChildScrollView(
       key: const ValueKey('details'),
-      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.md, AppSpace.gutter, AppSpace.xxl),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.gutter,
+        AppSpace.md,
+        AppSpace.gutter,
+        AppSpace.xxl,
+      ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,7 +317,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: AppSpace.lg),
           SFEntrance(
-            child: Semantics(header: true, child: Text('Create your account', style: context.tt.displaySmall)),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Create your account',
+                style: context.tt.displaySmall,
+              ),
+            ),
           ),
           const SizedBox(height: AppSpace.xs),
           SFEntrance(
@@ -302,6 +347,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const AuthMascotNote.register(),
+                        const SizedBox(height: AppSpace.md),
                         SFTextField(
                           controller: _fullNameCtrl,
                           label: 'Full name',
@@ -312,6 +359,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           autofillHints: const [AutofillHints.name],
                           validator: Validators.fullName,
                         ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.xxs, 0, 0),
+                          child: Text(
+                            'Use your real name. It goes on your profile with your photo, which we use to read '
+                            'your body shape and size.',
+                            style: context.tt.bodySmall?.copyWith(color: context.sf.textMuted),
+                          ),
+                        ),
                         const SizedBox(height: AppSpace.md),
                         SFTextField(
                           controller: _usernameCtrl,
@@ -321,7 +376,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.newUsername],
-                          inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                          ],
                           validator: _validateUsername,
                         ),
                         const SizedBox(height: AppSpace.md),
@@ -350,9 +407,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           onChanged: (_) => setState(() {}),
                           validator: Validators.password,
                           suffix: IconButton(
-                            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                            icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            tooltip: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                         const SizedBox(height: AppSpace.md),
@@ -366,18 +431,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           autofillHints: const [AutofillHints.newPassword],
                           onChanged: (_) => setState(() {}),
                           onSubmitted: (_) => _register(),
-                          validator: (v) => Validators.confirmPassword(v, _passwordCtrl.text),
+                          validator: (v) =>
+                              Validators.confirmPassword(v, _passwordCtrl.text),
                           suffix: IconButton(
-                            tooltip: _obscureConfirm ? 'Show password' : 'Hide password',
-                            icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                            tooltip: _obscureConfirm
+                                ? 'Show password'
+                                : 'Hide password',
+                            icon: Icon(
+                              _obscureConfirm
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscureConfirm = !_obscureConfirm,
+                            ),
                           ),
                         ),
                         SFAnimatedSize(
-                          child: _passwordCtrl.text.isEmpty && _confirmCtrl.text.isEmpty
+                          child:
+                              _passwordCtrl.text.isEmpty &&
+                                  _confirmCtrl.text.isEmpty
                               ? const SizedBox(width: double.infinity)
                               : Padding(
-                                  padding: const EdgeInsets.only(top: AppSpace.sm),
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpace.sm,
+                                  ),
                                   child: PasswordRequirementsList(
                                     password: _passwordCtrl.text,
                                     confirmPassword: _confirmCtrl.text,
@@ -388,8 +466,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           child: _error == null
                               ? const SizedBox(width: double.infinity)
                               : Padding(
-                                  padding: const EdgeInsets.only(top: AppSpace.md),
-                                  child: NoticeBanner(tone: NoticeTone.error, message: _error!),
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpace.md,
+                                  ),
+                                  child: NoticeBanner(
+                                    tone: NoticeTone.error,
+                                    message: _error!,
+                                  ),
                                 ),
                         ),
                         const SizedBox(height: AppSpace.lg),
@@ -414,7 +497,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Center(
               child: TextButton(
                 // Replace so back from login returns to the welcome screen.
-                onPressed: () => canPop ? context.pushReplacement(RoutePaths.login) : context.go(RoutePaths.login),
+                onPressed: () => canPop
+                    ? context.pushReplacement(RoutePaths.login)
+                    : context.go(RoutePaths.login),
                 child: Text.rich(
                   TextSpan(
                     text: 'Already have an account? ',
@@ -422,7 +507,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       TextSpan(
                         text: 'Log in',
-                        style: context.tt.bodyMedium?.copyWith(color: sf.accentText, fontWeight: FontWeight.w700),
+                        style: context.tt.bodyMedium?.copyWith(
+                          color: sf.accentText,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
@@ -442,7 +530,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final body = context.tt.bodyLarge?.copyWith(color: sf.textMuted);
     return SingleChildScrollView(
       key: const ValueKey('verify'),
-      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.md, AppSpace.gutter, AppSpace.xxl),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.gutter,
+        AppSpace.md,
+        AppSpace.gutter,
+        AppSpace.xxl,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -452,15 +545,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: Container(
                 width: 64,
                 height: 64,
-                decoration: BoxDecoration(gradient: sf.brandGradient, borderRadius: AppRadius.lgAll),
-                child: Icon(Icons.mark_email_unread_outlined, color: context.sf.onBrand, size: 30),
+                decoration: BoxDecoration(
+                  gradient: sf.brandGradient,
+                  borderRadius: AppRadius.lgAll,
+                ),
+                child: Icon(
+                  Icons.mark_email_unread_outlined,
+                  color: context.sf.onBrand,
+                  size: 30,
+                ),
               ),
             ),
           ),
           const SizedBox(height: AppSpace.xl),
           SFEntrance(
             index: 1,
-            child: Semantics(header: true, child: Text('Check your inbox', style: context.tt.displaySmall)),
+            child: Semantics(
+              header: true,
+              child: Text('Check your inbox', style: context.tt.displaySmall),
+            ),
           ),
           const SizedBox(height: AppSpace.xs),
           SFEntrance(
@@ -470,7 +573,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 text: 'Enter the 6-digit code we sent to ',
                 style: body,
                 children: [
-                  TextSpan(text: _email, style: body?.copyWith(color: sf.ink, fontWeight: FontWeight.w600)),
+                  TextSpan(
+                    text: _email,
+                    style: body?.copyWith(
+                      color: sf.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const TextSpan(text: '.'),
                 ],
               ),
@@ -494,14 +603,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: _error != null
                         ? Padding(
                             padding: const EdgeInsets.only(top: AppSpace.md),
-                            child: NoticeBanner(tone: NoticeTone.error, message: _error!),
+                            child: NoticeBanner(
+                              tone: NoticeTone.error,
+                              message: _error!,
+                            ),
                           )
                         : _info != null
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: AppSpace.md),
-                                child: NoticeBanner(tone: NoticeTone.success, message: _info!),
-                              )
-                            : const SizedBox(width: double.infinity),
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.md),
+                            child: NoticeBanner(
+                              tone: NoticeTone.success,
+                              message: _info!,
+                            ),
+                          )
+                        : const SizedBox(width: double.infinity),
                   ),
                   const SizedBox(height: AppSpace.lg),
                   SFButton(
@@ -510,7 +625,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     onPressed: _otpCtrl.text.length == 6 ? _verify : null,
                   ),
                   const SizedBox(height: AppSpace.sm),
-                  _ResendRow(remaining: _resendRemaining, resending: _resending, onResend: _resend),
+                  _ResendRow(
+                    remaining: _resendRemaining,
+                    resending: _resending,
+                    onResend: _resend,
+                  ),
                 ],
               ),
             ),
@@ -552,8 +671,14 @@ class _DobField extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: AppSpace.xxs, bottom: AppSpace.xs),
-              child: Text('Date of birth', style: context.tt.labelMedium?.copyWith(color: context.sf.ink)),
+              padding: const EdgeInsets.only(
+                left: AppSpace.xxs,
+                bottom: AppSpace.xs,
+              ),
+              child: Text(
+                'Date of birth',
+                style: context.tt.labelMedium?.copyWith(color: context.sf.ink),
+              ),
             ),
             InkWell(
               onTap: () => onPick(field),
@@ -563,12 +688,17 @@ class _DobField extends StatelessWidget {
                 decoration: InputDecoration(
                   hintText: 'Select your date of birth',
                   prefixIcon: const Icon(Icons.cake_outlined, size: 22),
-                  suffixIcon: const Icon(Icons.calendar_month_outlined, size: 20),
+                  suffixIcon: const Icon(
+                    Icons.calendar_month_outlined,
+                    size: 20,
+                  ),
                   errorText: field.errorText,
                   helperText: 'You need to be 15 or older to join.',
                 ),
                 child: Text(
-                  field.value == null ? '' : DateFormat('d MMMM yyyy').format(field.value!),
+                  field.value == null
+                      ? ''
+                      : DateFormat('d MMMM yyyy').format(field.value!),
                   style: context.tt.bodyLarge,
                 ),
               ),
@@ -581,7 +711,11 @@ class _DobField extends StatelessWidget {
 }
 
 class _ResendRow extends StatelessWidget {
-  const _ResendRow({required this.remaining, required this.resending, required this.onResend});
+  const _ResendRow({
+    required this.remaining,
+    required this.resending,
+    required this.onResend,
+  });
 
   final int remaining;
   final bool resending;
@@ -590,7 +724,8 @@ class _ResendRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (remaining > 0) {
-      final time = '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
+      final time =
+          '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
       return SizedBox(
         height: 44,
         child: Row(

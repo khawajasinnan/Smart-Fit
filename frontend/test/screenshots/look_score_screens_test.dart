@@ -38,7 +38,7 @@ final _response = {
     'Layering — a waistcoat or an open jacket — adds shape to a straight frame.',
   ],
   'validation': {'model': 'random_forest', 'predicted_score': 55, 'agrees': false, 'baseline': 61,
-                 'note': 'A second AI model rates it lower (55), mainly because of size & fit.'},
+                 'note': 'Double-checked by a second AI model: size & fit is the part to improve.'},
   'model_features': [85.0, 87.0, 35.0, 95.0, 82.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 };
 

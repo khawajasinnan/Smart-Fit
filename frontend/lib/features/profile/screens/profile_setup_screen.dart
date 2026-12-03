@@ -14,6 +14,7 @@ import 'package:smartfit/core/router/app_router.dart';
 import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
 import 'package:smartfit/features/auth/providers/auth_provider.dart';
+import 'package:smartfit/features/profile/data/models/cv_analysis_result.dart' show CvAnalysisResult;
 import 'package:smartfit/features/profile/data/models/user_profile_model.dart';
 import 'package:smartfit/features/profile/data/services/cv_analysis_api_service.dart';
 import 'package:smartfit/features/profile/providers/profile_provider.dart';
@@ -64,6 +65,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _phoneCtrl = TextEditingController();
   String? _ethnicity;
 
+  // The profile photo check (1 Dec 2026): the body shape, size and skin tone are read from this
+  // photo, so a new photo must show one real person, face visible, head to knees.
+  _PhotoCheck _photoCheck = _PhotoCheck.none;
+  String? _photoProblem;
+  CvAnalysisResult? _photoAnalysis;
+  int _photoCheckRun = 0;
+  bool _fillingFromPhoto = false;
+  bool _filledFromPhoto = false;
+
   /// Asked only when the account has no date of birth: Google
   /// sign-ups (email sign-up collects it). SRDS SFR-001: 15+ only.
   DateTime? _dob;
@@ -84,35 +94,37 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final List<String> _selectedStyles = [];
 
   static const _ethnicities = [
-    ('Punjabi', Icons.local_florist_outlined),
-    ('Sindhi', Icons.palette_outlined),
-    ('Balochi', Icons.blur_on),
-    ('Pathan', Icons.shield_outlined),
-    ('Saraiki', Icons.spa_outlined),
-    ('Gilgiti', Icons.landscape_outlined), // Gilgit-Baltistan (21 Nov 2026)
+    'Punjabi',
+    'Sindhi',
+    'Balochi',
+    'Pathan',
+    'Saraiki',
+    'Gilgiti', // Gilgit-Baltistan (21 Nov 2026)
+    'Kashmiri', // Azad Kashmir (23 Nov 2026)
+    'Hazarewal', // Hazara, KP (23 Nov 2026)
   ];
 
   static const _usualSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'];
 
   static const _styles = [
-    ('Streetwear', Icons.checkroom),
-    ('Clean', Icons.auto_awesome),
-    ('Luxury', Icons.diamond_outlined),
-    ('Casual', Icons.weekend_outlined),
-    ('Formal', Icons.business_center_outlined),
-    ('Sporty', Icons.fitness_center),
-    ('Ethnic', Icons.palette_outlined),
-    ('Modest', Icons.shield_outlined),
-    ('Bohemian', Icons.local_florist_outlined),
-    ('Minimalist', Icons.crop_square),
-    ('Glam', Icons.star_rounded),
-    ('Fusion', Icons.merge_type),
-    ('Shalwar Kameez', Icons.checkroom),
-    ('Lawn Suit', Icons.wb_sunny_outlined),
-    ('Dupatta Styling', Icons.auto_awesome_motion),
-    ('Lehenga', Icons.diamond_outlined),
-    ('Gharara', Icons.flare),
-    ('Khussa', Icons.shopping_bag_outlined),
+    'Streetwear',
+    'Clean',
+    'Luxury',
+    'Casual',
+    'Formal',
+    'Sporty',
+    'Ethnic',
+    'Modest',
+    'Bohemian',
+    'Minimalist',
+    'Glam',
+    'Fusion',
+    'Shalwar Kameez',
+    'Lawn Suit',
+    'Dupatta Styling',
+    'Lehenga',
+    'Gharara',
+    'Khussa',
   ];
 
   @override
@@ -186,10 +198,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (_avatarBytes == null && (_avatarUrl == null || _avatarUrl!.isEmpty)) {
         return 'Please add a profile photo so recommendations can match you.';
       }
+      if (_avatarBytes != null && _photoCheck == _PhotoCheck.checking) {
+        return "We're still checking your photo. It takes a few seconds.";
+      }
+      if (_avatarBytes != null && _photoCheck == _PhotoCheck.refused) {
+        return '${_photoProblem ?? "This photo can't be used."} Please choose another photo.';
+      }
       final phone = _phoneCtrl.text.trim();
       if (phone.isEmpty) return 'Please add your phone number.';
       if (!_isValidPakistaniPhone(phone)) {
-        return 'Please enter a valid Pakistani mobile number (e.g. 03XXXXXXXXX or +923XXXXXXXXX).';
+        return 'Please enter your 11-digit Pakistani mobile number starting with 03 (e.g. 03001234567).';
       }
       if (_ethnicity == null) return 'Please select your ethnicity / culture.';
     }
@@ -207,13 +225,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   /// Valid: 03XXXXXXXXX, +923XXXXXXXXX, 00923XXXXXXXXX, 923XXXXXXXXX.
-  bool _isValidPakistaniPhone(String input) {
-    final p = input.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (p.startsWith('+')) return p.length == 13 && p.startsWith('+923');
-    if (p.startsWith('0092')) return p.length == 14 && p.startsWith('00923');
-    if (p.startsWith('92')) return p.length == 12 && p.startsWith('923');
-    if (p.startsWith('0')) return p.length == 11 && p.startsWith('03');
-    return false;
+  /// A Pakistani mobile number as typed: exactly 11 digits starting with 03 (2 Dec 2026, the user: "it should
+  /// take only 11 numbers"). Saved as +923... (_normalizePakistaniPhone).
+  bool _isValidPakistaniPhone(String input) => RegExp(r'^03\d{9}$').hasMatch(input.trim());
+
+  /// A saved +923XXXXXXXXX shown in the field as 03XXXXXXXXX.
+  static String _localPhone(String? saved) {
+    final p = (saved ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (p.startsWith('92') && p.length == 12) return '0${p.substring(2)}';
+    if (p.startsWith('0092') && p.length == 14) return '0${p.substring(4)}';
+    return p.length > 11 ? p.substring(0, 11) : p;
   }
 
   /// Stored as +923XXXXXXXXX.
@@ -240,6 +261,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     }
     if (_step < _totalSteps - 1) {
       setState(() {
+        if (_step == 0 && _selectedBodyType.isEmpty) _selectedBodyType = _photoShape ?? '';
         _step++;
         _error = null;
       });
@@ -272,7 +294,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             children: [
               Text('Profile photo', style: ctx.tt.headlineSmall),
               const SizedBox(height: AppSpace.xxs),
-              Text('A clear, well-lit, front-facing photo works best.', style: ctx.tt.bodyMedium),
+              Text(
+                'We read your body shape and size from this photo. Use a photo of only you, facing the camera '
+                'in good light, with your head to your knees in the picture.',
+                style: ctx.tt.bodyMedium,
+              ),
               const SizedBox(height: AppSpace.lg),
               _SheetOption(
                 icon: Icons.photo_camera_rounded,
@@ -305,33 +331,93 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       bytes = await file?.readAsBytes();
     }
     if (bytes == null || !mounted) return;
-    _update(() => _avatarBytes = bytes);
-    _checkPhotoGenderMatch();
+    _update(() {
+      _avatarBytes = bytes;
+      _filledFromPhoto = false;
+    });
+    await _checkPhoto(bytes);
   }
 
-  /// Non-blocking suggestion: if the CV service is confident the photo shows
-  /// a different gender than selected, offer to switch.
-  Future<void> _checkPhotoGenderMatch() async {
-    if (_avatarBytes == null || _gender == null) return;
-    try {
-      final result = await ref.read(cvAnalysisApiServiceProvider).analyzeBody(
-            imageBase64: base64Encode(_avatarBytes!),
-            gender: _gender,
-            heightCm: _height,
-            weightKg: _weight,
-          );
-      if (!result.success || !mounted) return;
-      final estimated = result.estimatedGender;
-      final confidence = result.genderConfidence ?? 0.0;
-      if (estimated != null &&
-          estimated != 'uncertain' &&
-          estimated.toLowerCase() != _gender!.toLowerCase() &&
-          confidence >= 0.7) {
-        _showGenderMismatchDialog(estimated);
+  /// Checks a new profile photo and keeps its body analysis. Only the latest photo's answer counts.
+  Future<void> _checkPhoto(Uint8List bytes) async {
+    final run = ++_photoCheckRun;
+    setState(() {
+      _photoCheck = _PhotoCheck.checking;
+      _photoProblem = null;
+      _photoAnalysis = null;
+    });
+    final result = await ref.read(cvAnalysisApiServiceProvider).checkProfilePhoto(
+          imageBase64: base64Encode(bytes),
+          gender: _gender,
+          heightCm: _height,
+          weightKg: _weight,
+        );
+    if (!mounted || run != _photoCheckRun) return;
+    setState(() {
+      if (result.unavailable) {
+        _photoCheck = _PhotoCheck.unavailable;
+      } else if (result.ok) {
+        _photoCheck = _PhotoCheck.passed;
+        _photoAnalysis = result.analysis;
+      } else {
+        _photoCheck = _PhotoCheck.refused;
+        _photoProblem = result.message.isEmpty ? "This photo can't be used." : result.message;
       }
-    } catch (e) {
-      debugPrint('Gender detection check failed (non-blocking): $e');
+    });
+    if (result.ok) _suggestGenderFromPhoto(result.analysis);
+  }
+
+  /// Non-blocking suggestion: if the photo analysis is confident the photo shows
+  /// a different gender than selected, offer to switch.
+  void _suggestGenderFromPhoto(CvAnalysisResult? analysis) {
+    final estimated = analysis?.estimatedGender;
+    final confidence = analysis?.genderConfidence ?? 0.0;
+    if (_gender != null &&
+        estimated != null &&
+        estimated != 'uncertain' &&
+        estimated.toLowerCase() != _gender!.toLowerCase() &&
+        confidence >= 0.7) {
+      _showGenderMismatchDialog(estimated);
     }
+  }
+
+  /// The photo's body shape in this gender's list.
+  String? get _photoShape {
+    final shape = _photoAnalysis?.bodyShape;
+    if (shape == null) return null;
+    final label = shapeForGender(shape, _gender);
+    return _shapeChoices.containsKey(label) ? label : null;
+  }
+
+  /// Chest, waist and hip from the photo, measured against the height and weight set above.
+  Future<void> _fillFromPhoto() async {
+    final bytes = _avatarBytes;
+    if (bytes == null) return;
+    setState(() => _fillingFromPhoto = true);
+    final result = await ref.read(cvAnalysisApiServiceProvider).analyzeBody(
+          imageBase64: base64Encode(bytes),
+          gender: _gender,
+          heightCm: _height,
+          weightKg: _weight,
+        );
+    if (!mounted) return;
+    final measured = result.success &&
+        (result.estimatedChestCm != null || result.estimatedWaistCm != null || result.estimatedHipCm != null);
+    setState(() {
+      _fillingFromPhoto = false;
+      if (!measured) {
+        _error = "We couldn't measure you from this photo. Please set your measurements below.";
+        return;
+      }
+      if (result.bodyShape != null) _photoAnalysis = result;
+      _chest = result.estimatedChestCm?.clamp(60, 170).toDouble() ?? _chest;
+      _waist = result.estimatedWaistCm?.clamp(50, 170).toDouble() ?? _waist;
+      _hip = result.estimatedHipCm?.clamp(50, 170).toDouble() ?? _hip;
+      final shape = _photoShape;
+      if (shape != null) _selectedBodyType = shape;
+      _filledFromPhoto = true;
+      _error = null;
+    });
   }
 
   void _showGenderMismatchDialog(String detectedGender) {
@@ -458,7 +544,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       _gender = profile.gender ?? _gender;
       _ethnicity = profile.ethnicity ?? _ethnicity;
       _avatarUrl = profile.photoUrl ?? metadata?['avatar_url'] as String?;
-      _phoneCtrl.text = profile.phone ?? metadata?['phone'] as String? ?? _phoneCtrl.text;
+      _phoneCtrl.text = _localPhone(profile.phone ?? metadata?['phone'] as String? ?? _phoneCtrl.text);
       _selectedBodyType = profile.bodyType ?? _selectedBodyType;
       _height = profile.heightCm ?? _height;
       _weight = profile.weightKg ?? _weight;
@@ -660,10 +746,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         children: [
           Center(child: _AvatarPicker(bytes: _avatarBytes, url: _avatarUrl, onTap: _pickPhoto)),
           const SizedBox(height: AppSpace.sm),
-          Text(
-            'Use a clear, front-facing photo — it helps us match outfits to you.',
-            textAlign: TextAlign.center,
-            style: context.tt.bodySmall,
+          SFAnimatedSize(child: _photoStatus()),
+          const SizedBox(height: AppSpace.md),
+          const NoticeBanner(
+            title: 'Use your real name and your own photo',
+            message: 'We read your body shape, size and skin tone from your profile photo, and show your name '
+                'across the app. Use a recent photo of only you, facing the camera, head to knees. '
+                "Someone else's photo gives you the wrong sizes.",
           ),
           const SizedBox(height: AppSpace.xl),
           _label('Gender'),
@@ -716,14 +805,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           SFTextField(
             controller: _phoneCtrl,
             label: 'Phone number',
-            hint: '03XX XXXXXXX',
+            hint: '03XXXXXXXXX (11 digits)',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             autocorrect: false,
             autofillHints: const [AutofillHints.telephoneNumber],
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[+\d]')),
-              LengthLimitingTextInputFormatter(14),
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(11),
             ],
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
@@ -735,14 +824,87 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             spacing: AppSpace.xs,
             runSpacing: AppSpace.xs,
             children: [
-              for (final (label, icon) in _ethnicities)
+              for (final label in _ethnicities)
                 _SelectChip(
                   label: label,
-                  icon: icon,
                   selected: _ethnicity == label,
                   onTap: () => _update(() => _ethnicity = label),
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One line under the photo: checking, passed (with the shape read), or what's wrong.
+  Widget _photoStatus() {
+    if (_avatarBytes == null || _photoCheck == _PhotoCheck.none) return const SizedBox(width: double.infinity);
+    final sf = context.sf;
+    final (Widget lead, String text, Color color) = switch (_photoCheck) {
+      _PhotoCheck.checking => (
+          const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          'Checking your photo...',
+          sf.textMuted,
+        ),
+      _PhotoCheck.passed => (
+          Icon(Icons.check_circle_rounded, size: 18, color: sf.success),
+          _photoAnalysis?.bodyShape == null
+              ? 'Photo checked'
+              : 'Photo checked. Body shape: ${shapeForGender(_photoAnalysis!.bodyShape!, _gender)}',
+          sf.ink,
+        ),
+      _PhotoCheck.refused => (
+          Icon(Icons.error_rounded, size: 18, color: Theme.of(context).colorScheme.error),
+          _photoProblem ?? "This photo can't be used.",
+          sf.ink,
+        ),
+      _ => (
+          Icon(Icons.cloud_off_rounded, size: 18, color: sf.warning),
+          "We couldn't check your photo right now. You can continue; we'll use it as it is.",
+          sf.textMuted,
+        ),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.only(top: 1), child: lead),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(child: Text(text, style: context.tt.bodyMedium?.copyWith(color: color))),
+        ],
+      ),
+    );
+  }
+
+  /// Step 2: what the profile photo showed, and filling the measurements from it.
+  Widget _fromPhotoCard() {
+    final sf = context.sf;
+    final shape = _photoShape;
+    return SFGlassCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('From your profile photo', style: context.tt.titleMedium),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            _filledFromPhoto
+                ? 'Chest, waist and hip are filled in from your photo. Check them against a tape if you can.'
+                : shape == null
+                    ? 'Set your height and weight above, then fill your chest, waist and hip from your photo.'
+                    : 'Your body shape looks $shape. Set your height and weight above, then fill your chest, '
+                        'waist and hip from your photo.',
+            style: context.tt.bodyMedium?.copyWith(color: sf.textMuted),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          SFButton(
+            label: _filledFromPhoto ? 'Measure again' : 'Fill from my photo',
+            variant: SFButtonVariant.secondary,
+            isLoading: _fillingFromPhoto,
+            onPressed: _fillingFromPhoto ? null : _fillFromPhoto,
           ),
         ],
       ),
@@ -844,6 +1006,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             onChanged: (v) => _update(() => _weight = v),
           ),
         ),
+        if (_avatarBytes != null && _photoCheck == _PhotoCheck.passed) ...[
+          const SizedBox(height: AppSpace.md),
+          _padded(_fromPhotoCard()),
+        ],
         const SizedBox(height: AppSpace.md),
         _padded(
           SFGlassCard(
@@ -968,10 +1134,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             spacing: AppSpace.xs,
             runSpacing: AppSpace.xs,
             children: [
-              for (final (label, icon) in _styles)
+              for (final label in _styles)
                 _SelectChip(
                   label: label,
-                  icon: icon,
                   selected: _selectedStyles.contains(label),
                   onTap: () => _update(() {
                     if (!_selectedStyles.remove(label)) _selectedStyles.add(label);
@@ -986,6 +1151,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
+
+/// Where a newly picked profile photo is in its check. `unavailable`: the check couldn't run
+/// (offline, service down), so the photo is used as it is rather than locking the user out.
+enum _PhotoCheck { none, checking, passed, refused, unavailable }
 
 class _AvatarPicker extends StatelessWidget {
   const _AvatarPicker({required this.bytes, required this.url, required this.onTap});
@@ -1017,7 +1186,7 @@ class _AvatarPicker extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: hasPhoto ? sf.brandGradient : LinearGradient(colors: [sf.orbA, sf.orbB]),
-                  boxShadow: hasPhoto ? AppShadows.glow(AppColors.accent600, opacity: 0.25) : null,
+                  boxShadow: hasPhoto ? AppShadows.glow(AppColors.rose, opacity: 0.25) : null,
                 ),
                 child: Container(
                   decoration: BoxDecoration(shape: BoxShape.circle, color: sf.surfaceElevated),
@@ -1086,10 +1255,10 @@ class _ChoiceCard extends StatelessWidget {
           curve: AppCurves.enter,
           padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
           decoration: BoxDecoration(
-            color: selected ? AppColors.accent600.withValues(alpha: context.isDark ? 0.16 : 0.07) : sf.surfaceElevated,
+            color: selected ? AppColors.rose.withValues(alpha: context.isDark ? 0.16 : 0.07) : sf.surfaceElevated,
             borderRadius: AppRadius.lgAll,
-            border: Border.all(color: selected ? AppColors.accent600 : sf.divider, width: selected ? 2 : 1.2),
-            boxShadow: selected ? AppShadows.glow(AppColors.accent600, opacity: 0.16) : null,
+            border: Border.all(color: selected ? AppColors.rose : sf.divider, width: selected ? 2 : 1.2),
+            boxShadow: selected ? AppShadows.glow(AppColors.rose, opacity: 0.16) : null,
           ),
           child: Column(
             children: [
@@ -1114,12 +1283,11 @@ class _ChoiceCard extends StatelessWidget {
   }
 }
 
-/// Pill chip; selected = brand gradient. Used single- and multi-select.
+/// Pill chip; selected = brand colour with a tick. Used single- and multi-select.
 class _SelectChip extends StatelessWidget {
-  const _SelectChip({required this.label, required this.icon, required this.selected, required this.onTap});
+  const _SelectChip({required this.label, required this.selected, required this.onTap});
 
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1147,8 +1315,10 @@ class _SelectChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? Icons.check_rounded : icon, size: 16, color: selected ? fg : sf.textMuted),
-              const SizedBox(width: 6),
+              if (selected) ...[
+                Icon(Icons.check_rounded, size: 16, color: fg),
+                const SizedBox(width: 6),
+              ],
               Text(label, style: context.tt.labelLarge?.copyWith(color: fg)),
             ],
           ),
@@ -1184,10 +1354,10 @@ class _BodyTypeCard extends StatelessWidget {
             width: 108,
             padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.sm, AppSpace.xs, AppSpace.sm),
             decoration: BoxDecoration(
-              color: selected ? AppColors.accent600.withValues(alpha: context.isDark ? 0.16 : 0.07) : sf.surfaceElevated,
+              color: selected ? AppColors.rose.withValues(alpha: context.isDark ? 0.16 : 0.07) : sf.surfaceElevated,
               borderRadius: AppRadius.lgAll,
-              border: Border.all(color: selected ? AppColors.accent600 : sf.divider, width: selected ? 2 : 1.2),
-              boxShadow: selected ? AppShadows.glow(AppColors.accent600, opacity: 0.18) : null,
+              border: Border.all(color: selected ? AppColors.rose : sf.divider, width: selected ? 2 : 1.2),
+              boxShadow: selected ? AppShadows.glow(AppColors.rose, opacity: 0.18) : null,
             ),
             child: Column(
               children: [
@@ -1273,7 +1443,7 @@ class _IconBadge extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: AppColors.accent600.withValues(alpha: context.isDark ? 0.2 : 0.1),
+          color: AppColors.rose.withValues(alpha: context.isDark ? 0.2 : 0.1),
           borderRadius: AppRadius.smAll,
         ),
         child: Icon(icon, size: 20, color: context.sf.accentText),
@@ -1399,8 +1569,8 @@ class _SkinSwatch extends StatelessWidget {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: selected ? AppColors.accent600 : sf.divider, width: selected ? 2.5 : 1.2),
-                  boxShadow: selected ? AppShadows.glow(AppColors.accent600, opacity: 0.2) : null,
+                  border: Border.all(color: selected ? AppColors.rose : sf.divider, width: selected ? 2.5 : 1.2),
+                  boxShadow: selected ? AppShadows.glow(AppColors.rose, opacity: 0.2) : null,
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(shape: BoxShape.circle, color: color),
@@ -1521,7 +1691,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                 child: CustomPaint(
                   painter: _ConfettiPainter(
                     animation: _burst,
-                    colors: [AppColors.primary600, AppColors.accent600, sf.orbC.withValues(alpha: 1), AppColors.warning],
+                    colors: [AppColors.rose, AppColors.rose, sf.orbC.withValues(alpha: 1), AppColors.warning],
                   ),
                 ),
               ),
@@ -1547,7 +1717,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: sf.brandGradient,
-                              boxShadow: AppShadows.glow(AppColors.accent600, opacity: 0.3),
+                              boxShadow: AppShadows.glow(AppColors.rose, opacity: 0.3),
                             ),
                             child: ClipOval(
                               child: widget.avatarBytes != null

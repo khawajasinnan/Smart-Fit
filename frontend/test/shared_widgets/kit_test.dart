@@ -81,11 +81,11 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     });
 
-    testWidgets('DriftingOrbs are off in the flat design: nothing drawn, nothing animating', (tester) async {
+    testWidgets('DriftingOrbs: the lavender design soft glows are drawn and stand still', (tester) async {
       await _pump(tester, const DriftingOrbs());
       await tester.pump(const Duration(milliseconds: 16));
       expect(tester.hasRunningAnimations, isFalse);
-      expect(find.descendant(of: find.byType(DriftingOrbs), matching: find.byType(CustomPaint)), findsNothing);
+      expect(find.descendant(of: find.byType(DriftingOrbs), matching: find.byType(CustomPaint)), findsOneWidget);
     });
 
     testWidgets('SFScaffold (orbs + pattern) settles with reduce-motion', (tester) async {
@@ -187,7 +187,7 @@ void main() {
       reduceMotion: true,
     );
     await tester.pumpAndSettle();
-    expect(find.text('COMING SOON'), findsOneWidget);
+    expect(find.text('Coming soon'), findsOneWidget);
     expect(find.text('Virtual Try-On'), findsOneWidget);
     expect(find.text('Diffusion try-on'), findsOneWidget);
     expect(find.text('In development · SFR-026 – SFR-028'), findsOneWidget);

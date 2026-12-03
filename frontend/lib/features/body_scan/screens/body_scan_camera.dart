@@ -431,10 +431,10 @@ class _BodyScanCameraState extends State<BodyScanCamera> with SingleTickerProvid
                       ),
                       child: _capturing
                           ? const SFLoader.small(color: Colors.white)
-                          : const DecoratedBox(
+                          : DecoratedBox(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: LinearGradient(colors: [AppColors.primary600, AppColors.accent600]),
+                                gradient: LinearGradient(colors: [AppColors.rose, AppColors.rose]),
                               ),
                             ),
                     ),
@@ -460,7 +460,7 @@ class _CheckChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (state) {
-      _Check.ok => (Icons.check_circle_rounded, kBrandLime),
+      _Check.ok => (Icons.check_circle_rounded, kBrandRose),
       _Check.info => (Icons.info_rounded, const Color(0xFFFFC857)),
       _Check.waiting => (Icons.radar_rounded, Colors.white70),
     };

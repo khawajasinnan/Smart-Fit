@@ -32,7 +32,7 @@ class AppNotificationItem {
   IconData get icon => switch (category) {
         'recommendations' => Icons.checkroom_rounded,
         'analysis' => Icons.accessibility_new_rounded,
-        'tryon' => Icons.auto_awesome_rounded,
+        'tryon' => Icons.checkroom_rounded,
         'reminder' => Icons.wb_sunny_outlined,
         _ => Icons.celebration_rounded,
       };
@@ -86,7 +86,7 @@ class NotificationState {
   final bool permissionDenied;
   final List<AppNotificationItem> items;
 
-  /// Zayn's 3-a-day notifications (spec §23.15–23.16): a funny morning nudge
+  /// Zeno's 3-a-day notifications (spec §23.15–23.16): a funny morning nudge
   /// at [reminderTime] that replaces the plain daily reminder, a light roast
   /// in the afternoon, and a chill night check-in carrying the "did you like
   /// it?" / style-quiz answer buttons.
@@ -147,7 +147,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
       items = [
         AppNotificationItem(
           id: 'welcome',
-          title: 'Welcome to SmartFit! 🎉',
+          title: 'Welcome to SmartFit!',
           subtitle: 'Chat with your AI stylist to get outfits picked for your body, style and budget.',
           createdAt: DateTime.now(),
           route: '/chat',
@@ -171,9 +171,33 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
     await prefs.setString(_itemsKey, jsonEncode(state.items.map((i) => i.toJson()).toList()));
   }
 
+  bool _askedThisRun = false;
+
+  /// 3 Dec 2026, the user: "the notifications are not working". They were on by default, but Android 13+
+  /// shows nothing until the app is GRANTED notification permission, and it was only asked for when a
+  /// switch in Settings was flipped. Now it is asked once per app start after sign-in (Android shows the
+  /// dialog only until the user answers it); a refusal shows the "blocked" banner in Settings.
+  Future<void> ensurePermission() async {
+    if (_askedThisRun || !state.isEnabled) return;
+    _askedThisRun = true;
+    final granted = await _service.requestPermission();
+    if (mounted) state = state.copyWith(permissionDenied: !granted);
+  }
+
+  /// Settings → "Send a test notification". False when the phone blocks it.
+  Future<bool> sendTest() async {
+    final granted = await _service.requestPermission();
+    if (mounted) state = state.copyWith(permissionDenied: !granted);
+    if (!granted) return false;
+    return _service.showTest(
+      title: 'SmartFit notifications are on',
+      body: "This is how your daily reminder and your stylist's funny messages will look.",
+    );
+  }
+
   Future<void> _applySchedule() async {
-    // Zayn's morning line replaces the plain reminder while fun is on (her
-    // plan itself is scheduled by the Zayn scheduler, which knows the user).
+    // Zeno's morning line replaces the plain reminder while fun is on (her
+    // plan itself is scheduled by the Zeno scheduler, which knows the user).
     if (state.isEnabled && state.dailyReminder && !state.funEnabled) {
       await _service.scheduleDailyReminder(state.reminderTime);
     } else {

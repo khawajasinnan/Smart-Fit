@@ -46,38 +46,48 @@ class SFButton extends StatelessWidget {
     final fg = switch (variant) {
       SFButtonVariant.primary => sf.onBrand,
       SFButtonVariant.glass => Colors.white,
-      SFButtonVariant.outline => cs.primary,
-      SFButtonVariant.secondary => sf.ink,
-      SFButtonVariant.danger => cs.error,
+      SFButtonVariant.outline => sf.ink,
+      SFButtonVariant.secondary => AppColors.ink,
+      SFButtonVariant.danger => cs.onErrorContainer,
     };
 
+    // Neo-brutalism (30 Nov 2026, the user's reference "Next" button): flat fills, a thick ink outline
+    // and a hard ink shadow; pressing pushes the button into its shadow (Pressable).
+    final shadow = _enabled ? AppShadows.md : const <BoxShadow>[];
+    final ink = Border.all(color: AppColors.ink, width: AppBorders.width);
     final decoration = switch (variant) {
       SFButtonVariant.primary => BoxDecoration(
-          gradient: sf.brandGradient,
-          borderRadius: AppRadius.pillAll,
-          boxShadow: showGlow && _enabled ? AppShadows.glow(AppColors.accent600, opacity: 0.3) : null,
+          color: sf.brand,
+          borderRadius: AppRadius.mdAll,
+          border: ink,
+          boxShadow: showGlow ? shadow : null,
         ),
       SFButtonVariant.outline => BoxDecoration(
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: cs.primary, width: 1.5),
+          color: sf.surfaceElevated,
+          borderRadius: AppRadius.mdAll,
+          border: ink,
+          boxShadow: shadow,
         ),
       SFButtonVariant.secondary => BoxDecoration(
-          color: sf.surfaceElevated,
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: sf.divider, width: 1.2),
+          color: AppColors.lime,
+          borderRadius: AppRadius.mdAll,
+          border: ink,
+          boxShadow: shadow,
         ),
       SFButtonVariant.danger => BoxDecoration(
           color: cs.errorContainer,
-          borderRadius: AppRadius.pillAll,
+          borderRadius: AppRadius.mdAll,
+          border: ink,
+          boxShadow: shadow,
         ),
       SFButtonVariant.glass => BoxDecoration(
           color: Colors.white.withValues(alpha: 0.18),
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: AppBorders.thin),
         ),
     };
 
-    final labelStyle = context.tt.labelLarge?.copyWith(color: fg, fontSize: 16);
+    final labelStyle = context.tt.labelLarge?.copyWith(color: fg, fontSize: 16, fontWeight: FontWeight.w700);
     final content = isLoading
         ? SizedBox(
             width: 22,

@@ -67,7 +67,7 @@ class AboutScreen extends StatelessWidget {
             index: 2,
             children: [
               for (final (what, by, licence) in _credits)
-                SettingsTile(icon: Icons.auto_awesome_outlined, title: what, subtitle: '$by · $licence'),
+                SettingsTile(icon: Icons.description_outlined, title: what, subtitle: '$by · $licence'),
             ],
           ),
           SettingsSection(
@@ -87,7 +87,7 @@ class AboutScreen extends StatelessWidget {
             ],
           ),
           Center(
-            child: Text('Made in Pakistan 🇵🇰', style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted)),
+            child: Text('Made in Pakistan', style: context.tt.labelMedium?.copyWith(color: context.sf.textMuted)),
           ),
         ],
       ),

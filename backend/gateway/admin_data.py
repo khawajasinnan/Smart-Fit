@@ -94,3 +94,30 @@ def percentile(values: list[float], q: float) -> float | None:
 
 def since(now: datetime, days: int) -> str:
     return iso_z(now - timedelta(days=days))
+
+
+TRYON_PROBLEMS = ("face", "body", "garment", "colour", "background", "blurry")
+
+
+def tryon_feedback_summary(rows: list[dict]) -> dict:
+    """What shoppers said about their try-ons (user_feedback rows, product 'tryon:<id>'; 22 Nov 2026):
+    how many, the average stars, how often each problem was ticked, and how many examples shoppers
+    agreed to share that are good enough to retrain on (4-5 stars, no problem, photos kept)."""
+    datas = [r.get("feedback_data") or {} for r in rows]
+    datas = [d for d in datas if d.get("kind") == "tryon" and isinstance(d.get("rating"), int)]
+    problems = {p: 0 for p in TRYON_PROBLEMS}
+    for d in datas:
+        for p in d.get("problems") or []:
+            if p in problems:
+                problems[p] += 1
+    consented = [d for d in datas if d.get("consent") and d.get("training")]
+    ready = [d for d in consented if d["rating"] >= 4 and not d.get("problems")]
+    n = len(datas)
+    return {
+        "ratings": n,
+        "average": round(sum(d["rating"] for d in datas) / n, 2) if n else None,
+        "problems": problems,
+        "consented": len(consented),
+        "ready_for_training": len(ready),
+        "hard_cases": sum(1 for d in consented if d["rating"] <= 2 or d.get("problems")),
+    }

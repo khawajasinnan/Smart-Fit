@@ -1,27 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:smartfit/core/constants/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:smartfit/core/constants/app_images.dart';
 import 'package:smartfit/core/router/app_router.dart';
 import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
-import 'package:smartfit/shared_widgets/clothing_pattern_background.dart';
-import 'package:smartfit/shared_widgets/safe_network_image.dart';
+import 'package:smartfit/shared_widgets/garment_looks.dart';
 import 'package:smartfit/shared_widgets/sf_button.dart';
+import 'package:smartfit/shared_widgets/sf_flat_art.dart';
+import 'package:smartfit/shared_widgets/sf_garment_spin.dart';
 import 'package:smartfit/shared_widgets/sf_glass_icon_button.dart';
 
 class _IntroPage {
-  const _IntroPage({required this.eyebrow, required this.title, required this.body, required this.image});
+  const _IntroPage({required this.eyebrow, required this.title, required this.body, this.garment, this.still, this.slot});
 
   final String eyebrow;
   final String title;
   final String body;
-  final String image;
+
+  /// A 3D garment turning on the page's stage, or [still]: a picture standing on it (Zeno).
+  final Garment3D? garment;
+  final String? still;
+
+  /// A place whose piece and colour change every launch (GarmentLooks); then [garment] is not used.
+  final String? slot;
 }
 
 /// Three-page intro shown before sign-up the first time (the welcome screen
-/// skips it once `has_seen_onboarding` is set). Full-bleed photos move with
-/// a parallax lag while the caption cross-fades below.
+/// skips it once `has_seen_onboarding` is set). Each page is a lit stage (Zeno, then 3D
+/// garments turning, 21 Nov 2026) that moves with a parallax lag while the caption cross-fades below.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -36,24 +43,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pages = PageController();
   int _index = 0;
 
-  static final List<_IntroPage> _content = [
+  static const List<_IntroPage> _content = [
     _IntroPage(
       eyebrow: 'AI stylist',
       title: 'Meet your\nAI stylist.',
-      body: 'Tell it the occasion and your mood — it puts together complete outfits and explains why they work.',
-      image: AppImages.stylistFullBleed,
+      body: 'Tell Zeno or Aiza the occasion and your mood. Your stylist puts together complete outfits and explains why they work.',
+      still: 'assets/mascot/v3/aiza_present.webp',
     ),
     _IntroPage(
       eyebrow: 'Made for you',
       title: 'Picked for\nyour body.',
       body: 'Your measurements, body shape and skin tone shape every suggestion, so sizes and colours actually suit you.',
-      image: AppImages.tryOnFullBleed,
+      garment: Garment3D.dressform,
     ),
     _IntroPage(
       eyebrow: 'Shop & save',
       title: 'Brands you\nalready love.',
       body: 'Real pieces from Outfitters, Breakout and more. Save favourites and come back to them anytime.',
-      image: AppImages.shoppingFullBleed,
+      slot: GarmentLooks.onboarding,
     ),
   ];
 
@@ -106,41 +113,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Photos with a parallax lag.
+          // Stages with a parallax lag.
           ExcludeSemantics(
             child: PageView.builder(
               controller: _pages,
               itemCount: _content.length,
               onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) => _ParallaxPhoto(controller: _pages, index: i, page: _content[i]),
+              itemBuilder: (context, i) => _ParallaxStage(controller: _pages, index: i, page: _content[i]),
             ),
           ),
 
-          // Scrim: photo melts into the theme background behind the caption.
+          // Scrim: the stage melts into the theme background behind the caption.
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.black.withValues(alpha: 0.25), Colors.transparent, bg.withValues(alpha: 0.85), bg],
+                  colors: [Colors.black.withValues(alpha: 0.15), Colors.transparent, bg.withValues(alpha: 0.85), bg],
                   stops: [0, clearAt, mostlyAt, solidAt],
                 ),
               ),
-            ),
-          ),
-
-          // Clothing pattern, faded in only where the caption sits.
-          Positioned.fill(
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (r) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Colors.white],
-                stops: [0.55, 0.85],
-              ).createShader(r),
-              child: const ClothingPatternBackground(),
             ),
           ),
 
@@ -197,7 +190,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${(_index + 1).toString().padLeft(2, '0')} / ${_content.length.toString().padLeft(2, '0')} · ${page.eyebrow.toUpperCase()}',
+                                '${(_index + 1).toString().padLeft(2, '0')} / ${_content.length.toString().padLeft(2, '0')} · ${page.eyebrow}',
                                 style: context.tt.labelSmall?.copyWith(color: sf.accentText),
                               ),
                               const SizedBox(height: AppSpace.xs),
@@ -226,37 +219,58 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// One full-bleed photo that moves at ~75% of the swipe speed.
-class _ParallaxPhoto extends StatelessWidget {
-  const _ParallaxPhoto({required this.controller, required this.index, required this.page});
+/// One page's stage (a garment turning, or Zeno) that moves at ~75% of the swipe speed.
+class _ParallaxStage extends StatelessWidget {
+  const _ParallaxStage({required this.controller, required this.index, required this.page});
 
   final PageController controller;
   final int index;
   final _IntroPage page;
 
+  /// A simple flat drawing of the piece (25 Nov 2026, the user's choice: no 3D).
+  static Widget _spin(GarmentLook look) => Align(
+    alignment: Alignment.bottomCenter,
+    child: SFFlatArt(
+      art: FlatArt.of(look.garment),
+      colour: flatColourOf(look),
+      semanticsLabel: look.colour.isEmpty ? null : look.label,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
+        // the piece stands in the upper part of the screen, above the caption
+        final piece = Padding(
+          padding: EdgeInsets.fromLTRB(w * 0.12, topInset + 64, w * 0.12, c.maxHeight * 0.44),
+          child: page.slot != null
+              ? _spin(GarmentLooks.current.forSlot(page.slot!))
+              : page.garment != null
+              ? _spin(GarmentLook.base(page.garment!))
+              : Image.asset(page.still!, fit: BoxFit.contain, alignment: Alignment.bottomCenter,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink()),
+        );
         return ClipRect(
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, child) {
-              final position = controller.hasClients && controller.position.haveDimensions
-                  ? controller.page ?? controller.initialPage.toDouble()
-                  : controller.initialPage.toDouble();
-              final delta = (position - index).clamp(-1.0, 1.0);
-              return Transform.translate(offset: Offset(delta * w * 0.25, 0), child: child);
-            },
-            // 1.5× wide so the shifted photo never shows an edge.
-            child: OverflowBox(
-              maxWidth: w * 1.5,
-              minWidth: w * 1.5,
-              // No width passed: it would become the decode size and upscale the
-              // 1080 px photo (~22 MB per page). OverflowBox sizes it instead.
-              child: SafeNetworkImage(imageUrl: page.image, alignment: Alignment.topCenter),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // the warm page (unslop, 1 Dec 2026: was a hot pink block with grid paper)
+              const DecoratedBox(decoration: BoxDecoration(color: AppColors.surface0)),
+              AnimatedBuilder(
+                animation: controller,
+                builder: (context, child) {
+                  final position = controller.hasClients && controller.position.haveDimensions
+                      ? controller.page ?? controller.initialPage.toDouble()
+                      : controller.initialPage.toDouble();
+                  final delta = (position - index).clamp(-1.0, 1.0);
+                  return Transform.translate(offset: Offset(delta * w * 0.25, 0), child: child);
+                },
+                child: piece,
+              ),
+            ],
           ),
         );
       },

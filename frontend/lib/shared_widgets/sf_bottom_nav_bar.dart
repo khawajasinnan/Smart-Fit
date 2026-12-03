@@ -1,17 +1,16 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:smartfit/shared_widgets/zayn_avatar.dart';
-import 'package:flutter/services.dart';
 import 'package:smartfit/core/constants/app_colors.dart';
+import 'package:flutter/services.dart';
 import 'package:smartfit/core/theme/app_tokens.dart';
 import 'package:smartfit/core/theme/sf_colors.dart';
+import 'package:smartfit/shared_widgets/zayn_avatar.dart';
 
-/// Floating glass navigation bar.
+/// The floating navigation bar (redesigned 21 Nov 2026).
 ///
-/// Tabs: Home · Try-On · Hair | AI Stylist (Zayn, always in the exact centre)
+/// Tabs: Home · Try-On · Hair | AI Stylist (Zeno, raised in the exact centre)
 /// | Saved · Profile. Index == shell branch (app_router.dart): 0 Home, 1 Try-On,
-/// 2 Hair, 3 Stylist, 4 Saved, 5 Profile.
+/// 2 Hair, 3 Stylist, 4 Saved, 5 Profile. A rose pill slides under the active tab;
+/// Zeno's ring breathes gently (still under reduce motion).
 class SFBottomNavBar extends StatefulWidget {
   const SFBottomNavBar({super.key, required this.currentIndex, required this.onTap});
 
@@ -33,20 +32,20 @@ const _items = [
   _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
   _NavItem(Icons.checkroom_outlined, Icons.checkroom_rounded, 'Try-On'),
   _NavItem(Icons.face_retouching_natural_outlined, Icons.face_retouching_natural, 'Hair'),
-  _NavItem(Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, 'Stylist'),
+  _NavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Stylist'),
   _NavItem(Icons.favorite_border_rounded, Icons.favorite_rounded, 'Saved'),
   _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
 ];
 
-/// Zayn's tab (the round centre button).
+/// Zeno's tab (the round centre button).
 const int kStylistTab = 3;
-const double _centreWidth = 64;
+const double _centreWidth = 68;
+const double _barHeight = 68;
+const double _pillWidth = 46;
+const double _pillHeight = 30;
 
 class _SFBottomNavBarState extends State<SFBottomNavBar> with SingleTickerProviderStateMixin {
-  late final AnimationController _breath = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
 
   @override
   void didChangeDependencies() {
@@ -64,59 +63,96 @@ class _SFBottomNavBarState extends State<SFBottomNavBar> with SingleTickerProvid
     super.dispose();
   }
 
-  Widget _tab(int i) => Expanded(
-    child: _NavTab(item: _items[i], active: widget.currentIndex == i, onTap: () => _tap(i)),
-  );
-
   void _tap(int index) {
     HapticFeedback.selectionClick();
     widget.onTap(index);
+  }
+
+  /// Left edge of the sliding pill under tab [i] (not the centre tab).
+  double _pillLeft(int i, double width) {
+    final side = (width - _centreWidth) / 2;
+    if (i < kStylistTab) {
+      final w = side / kStylistTab;
+      return i * w + (w - _pillWidth) / 2;
+    }
+    final right = _items.length - kStylistTab - 1;
+    final w = side / right;
+    return side + _centreWidth + (i - kStylistTab - 1) * w + (w - _pillWidth) / 2;
   }
 
   @override
   Widget build(BuildContext context) {
     final sf = context.sf;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final still = context.reduceMotion;
+    final onCentre = widget.currentIndex == kStylistTab;
     return Padding(
       padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, bottomInset > 0 ? bottomInset : AppSpace.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.pillAll,
-          boxShadow: [BoxShadow(color: Color(0x0F000000), blurRadius: 32, offset: const Offset(0, 12))],
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.pillAll,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              height: 72,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      child: SizedBox(
+        height: _barHeight + 14, // room for Zeno's raised button
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            // the bar
+            Container(
+              height: _barHeight,
               decoration: BoxDecoration(
                 color: sf.navFill,
-                borderRadius: AppRadius.pillAll,
-                border: Border.all(color: sf.navBorder, width: 1.2),
-              ),
-              // Two equal halves around a fixed centre: Zayn stays exactly in the middle.
-              child: Row(
-                children: [
-                  Expanded(child: Row(children: [for (var i = 0; i < kStylistTab; i++) _tab(i)])),
-                  SizedBox(
-                    width: _centreWidth,
-                    child: _CenterButton(
-                      active: widget.currentIndex == kStylistTab,
-                      breath: _breath,
-                      onTap: () => _tap(kStylistTab),
-                    ),
-                  ),
-                  Expanded(child: Row(children: [for (var i = kStylistTab + 1; i < _items.length; i++) _tab(i)])),
+                borderRadius: BorderRadius.circular(AppRadius.xl - 6),
+                // neo-brutalism (30 Nov 2026): ink outline and a hard ink shadow
+                border: Border.all(color: sf.navBorder, width: AppBorders.width),
+                boxShadow: const [
+                  BoxShadow(color: AppColors.ink, offset: Offset(4, 4)),
                 ],
               ),
+              child: LayoutBuilder(
+                builder: (context, c) => Stack(
+                  children: [
+                    // the pill that slides to the active tab
+                    AnimatedPositioned(
+                      duration: still ? Duration.zero : const Duration(milliseconds: 420),
+                      curve: Curves.easeOutBack,
+                      left: _pillLeft(onCentre ? 0 : widget.currentIndex, c.maxWidth),
+                      top: 9,
+                      width: _pillWidth,
+                      height: _pillHeight,
+                      child: AnimatedOpacity(
+                        duration: AppDurations.fast,
+                        opacity: onCentre ? 0 : 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.cs.primaryContainer,
+                            borderRadius: AppRadius.pillAll,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(child: Row(children: [for (var i = 0; i < kStylistTab; i++) _tab(i)])),
+                        const SizedBox(width: _centreWidth),
+                        Expanded(child: Row(children: [for (var i = kStylistTab + 1; i < _items.length; i++) _tab(i)])),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            // Zeno, raised in the centre
+            Positioned(
+              top: 0,
+              child: _CenterButton(active: onCentre, breath: _breath, onTap: () => _tap(kStylistTab)),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _tab(int i) => Expanded(
+    child: _NavTab(item: _items[i], active: widget.currentIndex == i, onTap: () => _tap(i)),
+  );
 }
 
 class _NavTab extends StatelessWidget {
@@ -129,7 +165,7 @@ class _NavTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sf = context.sf;
-    final color = active ? sf.accentText : sf.textMuted;
+    final color = active ? sf.highlight : sf.textMuted;
     return Semantics(
       selected: active,
       button: true,
@@ -137,40 +173,40 @@ class _NavTab extends StatelessWidget {
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
-        radius: 32,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
+        radius: 30,
+        highlightShape: BoxShape.circle,
+        child: SizedBox(
+          height: _barHeight,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedContainer(
-                duration: AppDurations.base,
-                curve: AppCurves.enter,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: active
-                      ? (context.isDark
-                            ? AppColors.neonLime.withValues(alpha: 0.16)
-                            : AppColors.accent600.withValues(alpha: 0.12))
-                      : Colors.transparent,
-                  borderRadius: AppRadius.pillAll,
-                ),
-                child: AnimatedScale(
-                  scale: active ? 1.08 : 1,
-                  duration: AppDurations.base,
-                  curve: AppCurves.playful,
-                  child: Icon(active ? item.activeIcon : item.icon, size: 22, color: color),
+              SizedBox(
+                height: _pillHeight,
+                child: Center(
+                  child: AnimatedScale(
+                    scale: active ? 1.12 : 1,
+                    duration: AppDurations.base,
+                    curve: AppCurves.playful,
+                    child: AnimatedSwitcher(
+                      duration: AppDurations.fast,
+                      child: Icon(active ? item.activeIcon : item.icon, key: ValueKey(active), size: 22, color: color),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: AppDurations.base,
-                style: context.tt.labelSmall!.copyWith(
-                  color: color,
-                  letterSpacing: 0.2,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedDefaultTextStyle(
+                  duration: AppDurations.base,
+                  style: context.tt.labelSmall!.copyWith(
+                    color: color,
+                    letterSpacing: 0.2,
+                    fontSize: 10.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  child: Text(item.label, maxLines: 1),
                 ),
-                child: Text(item.label, maxLines: 1),
               ),
             ],
           ),
@@ -189,7 +225,6 @@ class _CenterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sf = context.sf;
     return Semantics(
       selected: active,
       button: true,
@@ -198,24 +233,34 @@ class _CenterButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: AnimatedBuilder(
-            animation: breath,
-            builder: (context, child) {
-              return Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: sf.brandGradient,
-                  border: Border.all(color: sf.onBrand.withValues(alpha: active ? 0.9 : 0.35), width: 2),
-                  boxShadow: const [],
-                ),
-                child: child,
-              );
-            },
-            // Zayn, the AI stylist, is the tab's icon
-            child: const Padding(padding: EdgeInsets.all(3), child: ZaynAvatar(size: 44)),
+        child: SizedBox(
+          width: _centreWidth,
+          height: _centreWidth,
+          child: Center(
+            child: AnimatedBuilder(
+              animation: breath,
+              builder: (context, child) {
+                final lift = 2 + 2 * breath.value; // the hard shadow breathes
+                return AnimatedScale(
+                  scale: active ? 1.06 : 1,
+                  duration: AppDurations.base,
+                  curve: AppCurves.playful,
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.pink, // the stylist on the reference's hot pink
+                      border: Border.all(color: AppColors.ink, width: AppBorders.width),
+                      boxShadow: [BoxShadow(color: AppColors.ink, offset: Offset(lift, lift))],
+                    ),
+                    child: child,
+                  ),
+                );
+              },
+              // Zeno, the AI stylist, is the tab's icon
+              child: const Padding(padding: EdgeInsets.all(3), child: ZaynAvatar(size: 46)),
+            ),
           ),
         ),
       ),

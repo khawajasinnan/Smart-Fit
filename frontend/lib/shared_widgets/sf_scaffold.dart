@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:smartfit/shared_widgets/clothing_pattern_background.dart';
-import 'package:smartfit/shared_widgets/drifting_orbs.dart';
+import 'package:smartfit/core/constants/app_colors.dart';
+import 'package:smartfit/core/theme/sf_colors.dart';
 
-/// The standard SmartFit page: theme background, drifting gradient orbs and
-/// the clothing-icon pattern behind the content (design.md §1).
+/// The standard SmartFit page: the cream (or charcoal) page with grid paper behind the content.
 class SFScaffold extends StatelessWidget {
   const SFScaffold({
     super.key,
@@ -12,9 +11,7 @@ class SFScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.bottomNavigationBar,
     this.showOrbs = true,
-    this.showPattern = true,
     this.orbIntensity = 1,
-    this.patternOpacity,
     this.safeArea = true,
     this.extendBodyBehindAppBar = false,
     this.resizeToAvoidBottomInset = true,
@@ -26,9 +23,7 @@ class SFScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
   final bool showOrbs;
-  final bool showPattern;
   final double orbIntensity;
-  final double? patternOpacity;
 
   /// Wrap the body in a SafeArea (off for full-bleed hero layouts).
   final bool safeArea;
@@ -48,8 +43,15 @@ class SFScaffold extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (showOrbs) Positioned.fill(child: DriftingOrbs(intensity: orbIntensity)),
-          if (showPattern) Positioned.fill(child: ClothingPatternBackground(opacity: patternOpacity)),
+          // the lavender wash of the user's UI images (25 Nov 2026); a page's own colour wins
+          if (backgroundColor == null)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: context.isDark ? AppColors.pageGradientDark : AppColors.pageGradient,
+                ),
+              ),
+            ),
           if (safeArea) SafeArea(bottom: false, child: body) else body,
         ],
       ),

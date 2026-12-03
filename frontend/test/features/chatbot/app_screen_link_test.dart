@@ -45,7 +45,7 @@ void main() {
     expect(find.text('stub:tryon'), findsOneWidget);
   });
 
-  testWidgets('help opens on top of the chat, so back returns to Zayn', (tester) async {
+  testWidgets('help opens on top of the chat, so back returns to Zeno', (tester) async {
     final router = await pumpChatWith(tester, AppScreenLink.help);
     await tester.tap(find.text('Open Help & support'));
     await tester.pumpAndSettle();

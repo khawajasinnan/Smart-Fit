@@ -114,7 +114,7 @@ class LiveScanPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round
-      ..color = AppColors.primary400.withValues(alpha: 0.95);
+      ..color = AppColors.roseSoft.withValues(alpha: 0.95);
     for (final (a, b) in _bones) {
       final pa = at(a), pb = at(b);
       if (pa != null && pb != null) canvas.drawLine(pa, pb, bone);
@@ -129,7 +129,7 @@ class LiveScanPainter extends CustomPainter {
         Paint()
           ..strokeWidth = 4
           ..strokeCap = StrokeCap.round
-          ..color = kBrandLime,
+          ..color = kBrandRose,
       );
       final tilt = shoulderTiltDeg(pose);
       if (tilt != null) {
@@ -137,12 +137,12 @@ class LiveScanPainter extends CustomPainter {
       }
     }
 
-    final glow = Paint()..color = AppColors.accent600.withValues(alpha: 0.18 + 0.22 * pulse);
+    final glow = Paint()..color = AppColors.rose.withValues(alpha: 0.18 + 0.22 * pulse);
     final dot = Paint()..color = Colors.white;
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = AppColors.accent600;
+      ..color = AppColors.rose;
     for (final t in _joints) {
       final p = at(t);
       if (p == null) continue;
@@ -182,7 +182,7 @@ class LiveScanPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
-      ..color = kBrandLime;
+      ..color = kBrandRose;
     for (final (corner, dx, dy) in [
       (r.topLeft, 1.0, 1.0),
       (r.topRight, -1.0, 1.0),
@@ -198,12 +198,12 @@ class LiveScanPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: AppColors.ink900, fontSize: 12, fontWeight: FontWeight.w800),
+        style: const TextStyle(color: AppColors.ink900, fontSize: 12, fontWeight: FontWeight.w700),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     final rect = Rect.fromCenter(center: center, width: tp.width + 14, height: tp.height + 6);
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(20)), Paint()..color = kBrandLime);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(20)), Paint()..color = kBrandRose);
     tp.paint(canvas, rect.topLeft + const Offset(7, 3));
   }
 

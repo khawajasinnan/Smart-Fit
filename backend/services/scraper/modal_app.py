@@ -103,3 +103,23 @@ def check(brand: str = "outfitters", limit: int = 20) -> None:
     print(f"{brand}: {len(res['products'])} products, stats {res['stats']}")
     for p in res["products"][:5]:
         print(f"  {p['name']} | PKR {p['price']} | {p['gender']} | try-on: {p['tryon_category']}")
+
+
+@app.function(cpu=0.5, memory=512, timeout=900, max_containers=1, retries=0)
+def probe_stores(bases: list[str]) -> list[dict]:
+    """Check candidate stores (robots.txt + page 1 of the public feed) from the cloud (29 Nov 2026)."""
+    import asyncio
+
+    from services.scraper.store_probe import probe_many
+
+    return asyncio.run(probe_many(bases))
+
+
+@app.local_entrypoint()
+def probe(urls: str) -> None:
+    """modal run services/scraper/modal_app.py::probe --urls https://a.pk,https://b.com (saves nothing)."""
+    for r in probe_stores.remote([u.strip() for u in urls.split(",") if u.strip()]):
+        if r["ok"]:
+            print(f"{r['base']}: OK {r['count']} products | genders {r['genders']} | kinds {r['kinds']}")
+        else:
+            print(f"{r['base']}: NO - {r['why']}")

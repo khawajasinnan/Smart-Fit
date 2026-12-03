@@ -70,7 +70,7 @@ class _AiProcessingIndicatorState extends State<AiProcessingIndicator> with Sing
         builder: (context, _) => CustomPaint(
           painter: _RingPainter(progress: _spin.value, stroke: widget.compact ? 3 : 5, from: context.sf.highlight),
           child: Center(
-            child: Icon(Icons.auto_awesome_rounded, size: widget.compact ? 14 : widget.size * 0.38, color: AppColors.accent600),
+            child: Icon(Icons.checkroom_rounded, size: widget.compact ? 14 : widget.size * 0.38, color: AppColors.rose),
           ),
         ),
       ),
@@ -113,7 +113,7 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..shader = SweepGradient(
-        colors: [from.withValues(alpha: 0), from, AppColors.accent600],
+        colors: [from.withValues(alpha: 0), from, AppColors.rose],
         transform: GradientRotation(progress * 2 * math.pi),
       ).createShader(rect);
     canvas.drawArc(rect.deflate(stroke / 2), progress * 2 * math.pi, math.pi * 1.6, false, paint);

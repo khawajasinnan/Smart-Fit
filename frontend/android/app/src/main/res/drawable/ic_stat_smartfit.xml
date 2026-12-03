@@ -1,24 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification small icon: the SmartFit "fit" tag as a white silhouette
-     with its string hole (Android tints it). Matches the app icon's tag. -->
+<!-- Notification small icon: the SmartFit logo (1 Dec 2026, the user's logo) as a white silhouette
+     (Android tints it): the stylist's bun, hair and face (eyes cut out) over the hanger. Coordinates are
+     the 1024 px logo's (tool/brand/smartfit_logo_2026-12-01.png). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
-    <group
-        android:pivotX="50"
-        android:pivotY="52"
-        android:rotation="-12">
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:translateY="-20">
+        <!-- bun -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M512,152m-40,0a40,40 0,1 1,80 0a40,40 0,1 1,-80 0" />
+        <!-- hair: the arc over the head -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="36"
+            android:pathData="M394,345A118,118 0,0 1,630 345" />
+        <!-- face, with the two eyes cut out -->
         <path
             android:fillColor="#FFFFFFFF"
             android:fillType="evenOdd"
-            android:pathData="M33,33 H77 Q83,33 83,39 V65 Q83,71 77,71 H33 L19,52 Z M27,52 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+            android:pathData="M512,383m-100,0a100,100 0,1 1,200 0a100,100 0,1 1,-200 0 M486,383m-17,0a17,17 0,1 0,34 0a17,17 0,1 0,-34 0 M540,383m-17,0a17,17 0,1 0,34 0a17,17 0,1 0,-34 0" />
+        <!-- hanger -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="66"
+            android:strokeLineJoin="round"
+            android:strokeLineCap="round"
+            android:pathData="M512,560L245,755Q205,790 262,835L762,835Q819,790 779,755Z" />
     </group>
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"
-        android:pathData="M30,50 C22,38 15,32 12,22" />
 </vector>

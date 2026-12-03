@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// SmartFit colour tokens — "Neon Fit" (18 Nov 2026): near-black and off-white,
-/// neon green for buttons and the logo, hot pink as the second accent (hearts,
-/// badges, section labels, the background clothing icons). No gradients or glows.
+/// SmartFit colour tokens — "Neo-brutalism" (30 Nov 2026) in the colours of the app's logo (1 Dec 2026,
+/// the user's logo: hot pink #F43F9C, ink #17131F, white; the user's choice: pink is the main colour,
+/// purple is gone, lime stays as a small accent). A cream grid-paper page, solid cards with thick ink
+/// borders and hard ink shadows, logo-pink buttons with INK text (white on this pink is only 3.5:1).
+/// The old names (rose, pink, blush) are kept so every screen follows; their values are the new palette.
+///
+/// Every text pairing meets WCAG AA (4.5:1): ink on the cream page 16.7:1, muted ink 7:1, ink on the
+/// logo pink 5.3:1 and on lime 14.4:1, pink text ([roseText]) on cream 5.2:1; on dark, cream ink on the
+/// charcoal cards 12:1 and light pink text 7.1:1 (checked in test/core/theme/app_theme_test.dart).
+/// The logo pink itself is a fill, never a text colour on light surfaces.
 ///
 /// Prefer theme-aware access in widgets: `Theme.of(context).colorScheme` and
 /// the [SFColors] extension (`context.sf`) adapt to light/dark. The constants
@@ -10,108 +17,120 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // ─── Brand palette (design.md §2.1) ───
-  /// The signature neon green: fills, rings, progress, the logo. Text on it is [ink900].
-  static const Color neonGreen = Color(0xFF39FF5A);
+  // ─── Brand accent: follows the user (2 Dec 2026, the user: "pink buttons for women, purple for men") ───
+  // The stylist on screen (Aiza for women, Zeno for men; StylistChoice) picks the accent; app.dart calls
+  // [useAccentFor] and rebuilds the theme. Both accents take INK text (WCAG AA, see app_theme_test).
 
-  /// Deep green: readable as text/icons on light surfaces (5.3:1 on white).
-  static const Color greenDeep = Color(0xFF0A7D3B);
+  /// The logo's own pink (the logo, the chat header's star): never changes.
+  static const Color logoPink = Color(0xFFF43F9C);
 
-  static const Color primary600 = greenDeep; // light theme primary (text, icons, outlines)
-  static const Color primary700 = Color(0xFF075F2C); // pressed
-  static const Color primary400 = Color(0xFF5BD98A);
-  static const Color primary100 = Color(0xFFE3F5E8); // green tint
-  static const Color accent600 = neonGreen; // fills only, never under white text
-  static const Color accent700 = greenDeep; // accent text on light
-  static const Color accent100 = Color(0xFFE6FBEA);
+  /// The men's accent: a bright violet, so ink text on it stays readable (6.7:1).
+  static const Color violet = Color(0xFFA78BFA);
 
-  // ─── Neutrals (design.md §2.2) ───
-  static const Color ink900 = Color(0xFF0A0C0A);
-  static const Color ink700 = Color(0xFF3B433D);
-  static const Color ink400 = Color(0xFF6E776F);
-  static const Color surface0 = Color(0xFFF5F6F2); // page background (off-white)
-  static const Color surface1 = Color(0xFFFFFFFF); // cards
-  static const Color border = Color(0xFFE2E5DF);
+  static bool _men = false;
 
-  // ─── Dark palette (design.md §7) ───
-  // Dark theme = near-black with the neon green (18 Nov 2026).
-  static const Color darkBg = Color(0xFF050605);
-  static const Color darkSurface0 = Color(0xFF0A0C0A);
-  static const Color darkSurface1 = Color(0xFF121512);
-  static const Color darkSurface2 = Color(0xFF1A1E1A);
-  static const Color darkInk = Color(0xFFF2F5F1);
-  static const Color darkMuted = Color(0xFF9AA39B);
-  static const Color darkBorder = Color(0xFF252A25);
-  // Old names, now all the one neon green (kept so existing widgets compile).
-  static const Color neonPink = neonGreen;
-  static const Color neonPinkButton = neonGreen; // filled buttons: dark text on it
-  static const Color neonPinkDeep = Color(0xFF22D447);
-  static const Color neonLime = neonGreen;
+  /// Men (Zeno) get the violet accent, women (Aiza) the pink.
+  static void useAccentFor({required bool men}) => _men = men;
+  static bool get menAccent => _men;
 
-  // ─── Semantic (design.md §2.3) ───
-  static const Color success = Color(0xFF16A34A);
-  static const Color warning = Color(0xFFF5A524);
-  static const Color info = Color(0xFF4C9BE0);
+  /// The accent: buttons, selected chips, the nav button, brand blocks. INK text and icons on it.
+  static Color get rose => _men ? violet : logoPink;
+
+  /// Pressed / deeper accent; also accent TEXT on light surfaces: links, labels, "Fit".
+  static Color get roseDeep => _men ? const Color(0xFF6D28D9) : const Color(0xFFC2186F);
+  static Color get roseText => roseDeep;
+
+  /// The button fill on the dark theme (ink text on it, like light).
+  static Color get roseBright => rose;
+
+  /// Accent text and icons on the dark theme.
+  static Color get roseSoft => _men ? const Color(0xFFC4B5FD) : const Color(0xFFFF9ECF);
+
+  /// Accent blocks (hero panel, hearts, badges). Ink text goes on it.
+  static Color get pink => rose;
+
+  /// Pills and tags that were white: the creamy light green of the cards (2 Dec 2026, the user: "use creamy
+  /// light green where there is white").
+  static const Color lime = Color(0xFFF7FBEF);
+
+  /// The stylist's name tag in the chat header (2 Dec 2026, the user's choice): neon green.
+  static const Color neonGreen = Color(0xFF7CFF4F);
+  /// Neon pink and purple for highlighted words (3 Dec 2026, the user: "use pink neon and purple colour to
+  /// highlight some words" on Home). Neon pink is a marker behind ink text (readable in both themes).
+  static const Color neonPink = Color(0xFFFF3EA5);
+  static const Color purpleLight = Color(0xFF7C3AED); // on the light theme
+  static const Color purpleDark = Color(0xFFC4A1FF); // on the dark theme
+
+  /// A warm raised neutral (the user's chat bubble, the stylist's disc): a step above the page.
+  static const Color surfaceRaised = Color(0xFFE5EDD6); // creamy green, a step deeper
+
+  /// The ink of borders and hard shadows (and text): the logo's ink.
+  static const Color ink = Color(0xFF17131F);
+
+  /// Tints for selected chips and soft badges (light / dark theme): a pale accent.
+  static Color get blush => _men ? const Color(0xFFEDE7FE) : const Color(0xFFFDE3EF);
+  static Color get blushDark => _men ? const Color(0xFF2E1F4F) : const Color(0xFF4A1A33);
+
+  /// Warm gold for small premium details (embroidery-like accents, stars).
+  static const Color gold = Color(0xFFC9A25E);
+
+  // ─── Neutrals (light) ───
+  static const Color ink900 = ink;
+  static const Color ink700 = Color(0xFF2E2836);
+  static const Color ink400 = Color(0xFF5A5363);
+  static const Color surface0 = Color(0xFFEEF4E2); // page background: creamy light green (2 Dec 2026)
+  static const Color surface1 = Color(0xFFF7FBEF); // cards: a lighter creamy green
+  static const Color border = ink; // neo-brutalism: every edge is drawn in ink
+
+  // ─── Dark palette: charcoal page, ink borders and shadows still visible ───
+  static const Color darkBg = Color(0xFF24202A);
+  static const Color darkSurface0 = Color(0xFF24202A);
+  static const Color darkSurface1 = Color(0xFF322C38);
+  static const Color darkSurface2 = Color(0xFF3E3746);
+  static const Color darkInk = Color(0xFFFCF3EA);
+  static const Color darkMuted = Color(0xFFCFC5CA);
+  static const Color darkBorder = ink;
+
+  // ─── Semantic ───
+  static const Color success = Color(0xFF15803D);
+  static const Color successDark = Color(0xFF4ADE80);
+  static const Color warning = Color(0xFFB45309);
+  static const Color warningDark = Color(0xFFF5A524);
+  static const Color info = Color(0xFF2563EB);
 
   // ─── Material roles used across existing screens ───
-  // Kept by name so the codebase keeps compiling; values now follow the brand.
-  static const Color primary = primary600;
-  static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color primaryContainer = primary100;
-  static const Color onPrimaryContainer = Color(0xFF053D1D);
-  static const Color primaryFixed = primary100;
-  static const Color primaryFixedDim = Color(0xFFB8EBC8);
-  static const Color onPrimaryFixed = Color(0xFF053D1D);
-  static const Color onPrimaryFixedVariant = primary700;
-  static const Color inversePrimary = neonGreen;
-
-  /// Green used for text/icons on light surfaces (contrast-safe).
-  static const Color secondary = accent700;
-  static const Color onSecondary = Color(0xFFFFFFFF);
-
-  /// Neon fills (badges, highlights); dark text on them.
-  static const Color secondaryContainer = accent600;
-  static const Color onSecondaryContainer = ink900;
-  static const Color secondaryFixed = accent100;
-  static const Color secondaryFixedDim = Color(0xFFB8EBC8);
-  static const Color onSecondaryFixed = ink900;
-  static const Color onSecondaryFixedVariant = primary700;
+  static Color get primary => rose;
+  static const Color onPrimary = ink; // ink on the logo pink (white would be 3.5:1)
+  static Color get primaryContainer => blush;
+  static Color get onPrimaryContainer => roseDeep;
+  static Color get secondary => rose;
+  static const Color onSecondary = ink;
 
   static const Color tertiary = Color(0xFF855000);
-  static const Color onTertiary = Color(0xFFFFFFFF);
-  static const Color tertiaryContainer = Color(0xFFA76500);
-  static const Color onTertiaryContainer = Color(0xFFFFFBFF);
-  static const Color tertiaryFixed = Color(0xFFFFDCBB);
-  static const Color tertiaryFixedDim = Color(0xFFFFB869);
-  static const Color onTertiaryFixed = Color(0xFF2C1700);
-  static const Color onTertiaryFixedVariant = Color(0xFF673D00);
 
   static const Color background = surface0;
   static const Color onBackground = ink900;
   static const Color surface = surface0;
   static const Color onSurface = ink900;
-  static const Color surfaceDim = Color(0xFFE6E8E3);
-  static const Color surfaceBright = surface0;
-  static const Color surfaceVariant = Color(0xFFEDEFEA);
   static const Color onSurfaceVariant = ink700;
-  static const Color surfaceTint = primary600;
 
-  static const Color surfaceContainerLowest = surface1;
-  static const Color surfaceContainerLow = Color(0xFFF9FAF7);
-  static const Color surfaceContainer = Color(0xFFF0F2EE);
-  static const Color surfaceContainerHigh = Color(0xFFEAEDE8);
-  static const Color surfaceContainerHighest = Color(0xFFE3E6E1);
+  static const Color surfaceContainerLow = Color(0xFFF4F9EA);
+  static const Color surfaceContainer = Color(0xFFEAF2DC);
+  static const Color surfaceContainerHigh = Color(0xFFE3ECD3);
+  static const Color surfaceContainerHighest = Color(0xFFDBE6C9);
 
   static const Color inverseSurface = ink900;
-  static const Color inverseOnSurface = Color(0xFFF2F5F1);
+  static const Color inverseOnSurface = Color(0xFFFCF3EA);
 
-  static const Color outline = Color(0xFF7A827B);
+  static const Color outline = ink;
   static const Color outlineVariant = border;
 
-  static const Color error = Color(0xFFE11D48); // readable on light (design error #F5304F is for fills)
+  static const Color error = Color(0xFFC81E3A); // readable on light (5.6:1)
   static const Color onError = Color(0xFFFFFFFF);
   static const Color errorContainer = Color(0xFFFFDAD6);
   static const Color onErrorContainer = Color(0xFF93000A);
+  static const Color darkError = Color(0xFFFB7185);
+  static const Color darkErrorContainer = Color(0xFF4C0519);
 
   // ─── Password strength ───
   static const Color strengthWeak = Color(0xFFEF4444);
@@ -119,36 +138,14 @@ class AppColors {
   static const Color strengthGood = Color(0xFF22C55E);
   static const Color strengthStrong = Color(0xFF10B981);
 
-  // ─── "Gradients": flat neon now (kept as gradients so existing widgets compile) ───
-  static const LinearGradient primaryGradient = LinearGradient(colors: [neonGreen, neonGreen]);
+  /// The brand fill: flat logo pink (neo-brutalism has no gradients; kept as a gradient type so existing
+  /// widgets work). Text on it: [SFColors.onBrand] (ink).
+  static LinearGradient get primaryGradient => LinearGradient(colors: [rose, rose]);
+  static LinearGradient get primaryGradientDark => LinearGradient(colors: [roseBright, roseBright]);
 
-  static const LinearGradient buttonGradient = LinearGradient(colors: [neonGreen, neonGreen]);
-
-  // ─── Legacy aliases (kept for existing widgets; migrate to theme access) ───
-  static const Color electricPurple = primary600;
-  static const Color neonBlue = Color(0xFF3B82F6);
-  /// The second accent: hearts, badges, notification dot, background clothing icons.
-  static const Color hotPink = Color(0xFFFF2E93);
-
-  /// Pink for text on light surfaces (4.9:1 on white); on dark use [hotPink].
-  static const Color pinkText = Color(0xFFD4157A);
-
-  static const Color lightBackground = background;
-  static const Color lightSurface = surface1;
-  static const Color lightOnSurface = onSurface;
-  static const Color lightOnSurfaceVariant = onSurfaceVariant;
-  static const Color lightOutlineVariant = outlineVariant;
-  static const Color lightError = error;
-  static const Color lightErrorContainer = errorContainer;
-  static const Color darkBackground = darkBg;
-  static const Color darkOnSurface = darkInk;
-  static const Color darkOnSurfaceVariant = darkMuted;
-  static const Color darkOutlineVariant = darkBorder;
-  static const Color darkError = Color(0xFFFB7185);
-  static const Color darkErrorContainer = Color(0xFF4C0519);
-
-  static const Color glassDarkBg = Color(0x1AFFFFFF);
-  static const Color glassBorder = Color(0x33FFFFFF);
+  /// The page itself: flat cream (light) / charcoal (dark); the grid lines are drawn by SFScaffold.
+  static const LinearGradient pageGradient = LinearGradient(colors: [surface0, surface0]);
+  static const LinearGradient pageGradientDark = LinearGradient(colors: [darkBg, darkBg]);
 
   /// Swatches for the skin-tone picker (SFR-012), keyed by the stored label.
   /// Content colours, not theme colours: identical in light and dark mode.

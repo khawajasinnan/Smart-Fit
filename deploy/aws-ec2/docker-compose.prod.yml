@@ -1,0 +1,35 @@
+# SmartFit on one AWS EC2 server (29 Nov 2026, the user's choice: one server with Docker Compose; the
+# GPU parts stay on Modal). Used ON TOP of the repo's docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f deploy/aws-ec2/docker-compose.prod.yml up -d --build
+#
+# What it changes for a real server:
+# - the gateway is no longer published on port 8000; Caddy serves it on 80/443 with a free HTTPS
+#   certificate (Let's Encrypt) for SMARTFIT_DOMAIN (set in .env, e.g. 13-233-10-5.sslip.io)
+# - photo uploads up to 30 MB pass through
+# - every service restarts by itself after a crash or a server reboot (restart: unless-stopped,
+#   already in docker-compose.yml)
+services:
+  gateway:
+    ports: !reset []
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SMARTFIT_DOMAIN: ${SMARTFIT_DOMAIN:?Set SMARTFIT_DOMAIN in .env (see deploy/aws-ec2/README.md)}
+    volumes:
+      - ./deploy/aws-ec2/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - gateway
+
+volumes:
+  caddy-data:
+  caddy-config:

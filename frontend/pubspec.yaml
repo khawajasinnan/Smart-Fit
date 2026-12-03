@@ -64,17 +64,29 @@ flutter:
   assets:
     - assets/images/
     - assets/lottie/
-    # Zayn, the 3D stylist mascot (three.js page + still frames for the fallback)
+    # the buddy eyes on Home (three.js page + still); the stylists Zayn and Aiza (v2, 25 Nov 2026)
     - assets/mascot/
     - assets/mascot/still/
-    # the loader's spinning 3D tee (made by tool/loader_cloth/)
+    - assets/mascot/v2/
+    # Zeno and Aiza, neo-brutalist comic style (30 Nov 2026, tool/mascot_v3/make_mascot.py)
+    - assets/mascot/v3/
+    # the loader's turning 3D kurta (made by tool/garments/, item "loader")
     - assets/loader/
+    # 3D garments turning 360° and the fit guide pictures (made by tool/garments/, 21 Nov 2026)
+    - assets/garments/kurta/
+    - assets/garments/waistcoat/
+    - assets/garments/kameez/
+    - assets/garments/shirt/
+    - assets/garments/jeans/
+    - assets/garments/dressform/
+    - assets/garments/hairhead/
+    - assets/garments/fits/
     # App config read at start-up (Env.load). Public client values only;
     # dev.json is gitignored: copy env/env.example.json to create it.
     - env/
 
   fonts:
-    # Display / headings (design.md §3)
+    # Wordmark (logo C, "Fit Tag") — keep the existing geometric brand type.
     - family: SpaceGrotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk-Light.ttf
@@ -87,27 +99,34 @@ flutter:
           weight: 600
         - asset: assets/fonts/SpaceGrotesk-Bold.ttf
           weight: 700
-    # Body / UI text (design.md §3) — Inter 4.1, SIL OFL (assets/fonts/OFL-Inter.txt)
-    - family: Inter
+    # Editorial headings and quotes (Playfair Display, SIL OFL).
+    - family: PlayfairDisplay
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/PlayfairDisplay-Variable.ttf
+        - asset: assets/fonts/PlayfairDisplay-Italic-Variable.ttf
+          style: italic
+    # Body / UI text — Manrope variable font, SIL OFL (assets/fonts/OFL-Manrope.txt).
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Variable.ttf
+    # Neo-brutalist labels, tags and the tagline (30 Nov 2026) — Space Mono, SIL OFL (assets/fonts/OFL-SpaceMono.txt)
+    - family: SpaceMono
+      fonts:
+        - asset: assets/fonts/SpaceMono-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/SpaceMono-Bold.ttf
           weight: 700
     # Wordmark (logo C, "Fit Tag") — Unbounded variable font, SIL OFL (assets/fonts/OFL-Unbounded.txt)
     - family: Unbounded
       fonts:
         - asset: assets/fonts/Unbounded-Variable.ttf
 
-# App icon: neon hanger + T-shirt mark (18 Nov 2026; source docs/brand/smartfit_mark.svg). Regenerate with: dart run flutter_launcher_icons
+# App icon: the user's logo (1 Dec 2026: pink tile, ink hanger, the stylist's head). Regenerate:
+# python tool/brand/logo_2026_12.py, then dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/icon/app_icon.png
-  adaptive_icon_background: "#0A0C0A"
+  adaptive_icon_background: "#F43F9C"
   adaptive_icon_foreground: assets/icon/app_icon_foreground.png
   remove_alpha_ios: true

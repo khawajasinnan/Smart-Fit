@@ -30,7 +30,7 @@ class MatchBadge extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    product.validated == false ? Icons.help_outline_rounded : Icons.auto_awesome_rounded,
+                    product.validated == false ? Icons.help_outline_rounded : Icons.check_rounded,
                     size: 13,
                     color: Colors.white,
                   ),
@@ -60,6 +60,7 @@ const _aspectLabels = {
 
 Future<void> showMatchExplanation(BuildContext context, ProductRecommendation product) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true, // above the floating navbar
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

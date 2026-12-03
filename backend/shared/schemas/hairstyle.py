@@ -40,6 +40,15 @@ class HairstyleRequest(BaseModel):
                                "e.g. 'Embroidered Sherwani, sherwani'); its style category steers the suggestions")
     hair_texture: Literal["straight", "wavy"] | None = Field(
         None, description="The user's own hair as they describe it; None = estimate it from the photo")
+    # 3 Dec 2026: from the profile, for the hair-colour tip (face_style_fit.colour_tip)
+    skin_tone: str | None = Field(None, max_length=40)
+    skin_undertone: str | None = Field(None, max_length=40)
+    style_ids: list[str] | None = Field(
+        None, max_length=8, description="Styles the user picked from the gallery (GET /hairstyles/catalog): exactly "
+        "these are drawn, in this order; None = SmartFit picks the styles that suit the face")
+    full_body: bool = Field(False, description="The photo is a whole-body picture (the try-on's result, "
+                            "'Complete your look'): the previews are that picture with the new hair, the rest "
+                            "untouched")
 
 
 class HairstylePreview(BaseModel):
@@ -51,6 +60,10 @@ class HairstylePreview(BaseModel):
     preview_base64: str  # JPEG of the user's face wearing it (never stored on the server)
     thumb_base64: str | None = None  # small JPEG of the same preview, for the wardrobe card (SFR-035/036)
     renderer: Literal["ai", "overlay"] = "overlay"  # ai = HairFastGAN hair transfer (§23.27), overlay = 2D cut-out
+    # 24 Nov 2026: what the style is, and why it suits this face and this outfit, kept apart
+    traits: str = ""  # e.g. "chin length, rounded, soft bangs"
+    face_reason: str = ""
+    outfit_reason: str = ""  # empty when no outfit was given or it says nothing about this style
 
 
 class HairstyleResponse(BaseModel):
@@ -68,3 +81,25 @@ class HairstyleResponse(BaseModel):
     hair_texture_source: Literal["user", "estimated", "unknown"] = "unknown"
     renderer: Literal["ai", "overlay"] = "overlay"
     note: str = ""  # e.g. why the simpler preview was used
+    face_analysis: list[str] = Field(default_factory=list,
+                                     description='The face as measured, e.g. "Broad forehead", "Pointed chin"')
+    photo_limits: list[str] = Field(default_factory=list,
+                                    description="What in the photo made the reading or the preview less exact")
+    colour_tip: str = ""  # a hair colour that suits the profile's skin tone (3 Dec 2026)
+
+
+class CatalogStyle(BaseModel):
+    """One style in the gallery (GET /hairstyles/catalog, 2 Dec 2026)."""
+
+    hairstyle_id: str
+    name: str
+    traits: str = ""  # what makes it, e.g. "short sides, top swept up and back"
+    gender: str
+    length: str  # short | medium | long
+    bangs: bool = False
+    wavy: bool = False
+    thumb_base64: str = ""  # the hair alone on the app's card colour (JPEG)
+
+
+class HairstyleCatalogResponse(BaseModel):
+    styles: list[CatalogStyle]

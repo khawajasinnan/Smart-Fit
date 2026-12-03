@@ -194,7 +194,8 @@ class TryOnController extends StateNotifier<TryOnState> {
     state = state.copyWith(phase: TryOnPhase.running, clearJob: true, clearFailure: true, savedToWardrobe: false);
     try {
       final job = product != null
-          ? await _api.start(productId: product.key, photos: photos)
+          // the size the card showed ("Your size"): the try-on checks that one, never another (2 Dec 2026)
+          ? await _api.start(productId: product.key, photos: photos, size: product.recommendedSize)
           : await _api.start(
               garmentImage: own!.bytes,
               garmentCategory: own.type.id,

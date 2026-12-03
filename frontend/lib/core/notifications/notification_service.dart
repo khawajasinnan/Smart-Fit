@@ -43,7 +43,7 @@ class NotificationService {
     _deliverPending();
   }
 
-  /// Called for JSON-payload notifications (Zayn's): the payload and the
+  /// Called for JSON-payload notifications (Zeno's): the payload and the
   /// button pressed (null when the notification itself was tapped).
   set onAction(void Function(String payload, String? actionId)? handler) {
     _onAction = handler;
@@ -56,7 +56,7 @@ class NotificationService {
   static const _channels = {
     'style_reminders': ('Style reminders', 'A daily nudge to plan your outfit'),
     'updates': ('Updates', 'Recommendations, body analysis and try-on results'),
-    'zayn': ("Zayn's daily fun", 'Funny mornings, light roasts and chill nights, with 1-tap "did you like it?" and style quizzes'),
+    'zayn': ("Your stylist's daily fun", 'Funny mornings, light roasts and chill nights, with 1-tap "did you like it?" and style quizzes'),
   };
 
   void _deliverPending() {
@@ -175,7 +175,7 @@ class NotificationService {
         channel.$1,
         channelDescription: channel.$2,
         icon: 'ic_stat_smartfit',
-        color: Color(0xFF0A7D3B),
+        color: Color(0xFF6D28D9), // the brand violet (AppColors.rose)
         importance: kind.channel == 'updates' ? Importance.high : Importance.defaultImportance,
         priority: kind.channel == 'updates' ? Priority.high : Priority.defaultPriority,
       ),
@@ -210,12 +210,26 @@ class NotificationService {
         notificationDetails: _details(NotificationKind.dailyReminder),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
-        title: 'Need an outfit for today? ✨',
+        title: 'Need an outfit for today?',
         body: 'Tell your AI stylist where you are going and get looks that fit you.',
         payload: '/chat',
       );
     } catch (e) {
       debugPrint('[Notifications] schedule failed: $e');
+    }
+  }
+
+  /// Shows a notification right now (Settings → "Send a test notification"): proof the phone lets them in.
+  Future<bool> showTest({required String title, required String body}) async {
+    if (!_ready) await init();
+    if (!_ready) return false;
+    try {
+      await _plugin.show(id: 9001, title: title, body: body,
+          notificationDetails: _details(NotificationKind.dailyReminder), payload: '/chat');
+      return true;
+    } catch (e) {
+      debugPrint('[Notifications] test failed: $e');
+      return false;
     }
   }
 
@@ -249,7 +263,7 @@ class NotificationService {
             channel.$1,
             channelDescription: channel.$2,
             icon: 'ic_stat_smartfit',
-            color: Color(0xFF0A7D3B),
+            color: Color(0xFF6D28D9), // the brand violet (AppColors.rose)
             styleInformation: BigTextStyleInformation(item.body),
             actions: [
               for (final (id, label) in item.actions)

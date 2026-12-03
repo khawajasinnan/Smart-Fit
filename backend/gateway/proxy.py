@@ -43,6 +43,7 @@ async def forward(
     *,
     service: str,
     user: AuthUser | None = None,
+    forward_authorization: bool = False,
     timeout: float | None = None,
 ) -> Response:
     """Proxy ``request`` to ``base_url + path`` and return the upstream response."""
@@ -53,6 +54,10 @@ async def forward(
     }
     if user is not None:
         headers["x-user-id"] = user.id
+    if forward_authorization:
+        authorization = request.headers.get("authorization")
+        if authorization:
+            headers["authorization"] = authorization
 
     try:
         upstream = await get_client().request(

@@ -17,6 +17,8 @@ Models (pose + face) load once at start-up; CPU work runs in a worker thread
 
 from __future__ import annotations
 
+import base64
+import io
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -36,6 +38,8 @@ from shared.schemas.cv import (
     CvAnalysisResponse,
     PersonCheckRequest,
     PersonCheckResponse,
+    ProfilePhotoCheckRequest,
+    ProfilePhotoCheckResponse,
     PoseKeypoint,
     PoseLandmark,
     SkinAnalyzeRequest,
@@ -55,7 +59,7 @@ from services.cv_analysis.face import FaceBox, FaceDetector
 from services.cv_analysis.face_landmarks import FaceLandmarker
 from services.cv_analysis.hrnet import KEYPOINT_NAMES as HRNET_NAMES
 from services.cv_analysis.hrnet import HRNetEstimator
-from services.cv_analysis.person_check import check_person
+from services.cv_analysis.person_check import PersonCheck, check_person, check_profile_photo
 from services.cv_analysis.pose import (
     LANDMARK_NAMES,
     ImageLoadError,
@@ -313,12 +317,16 @@ async def analyze_app(body: CvAnalysisRequest) -> CvAnalysisResponse:
 HEAD_CROP_PX = 640  # the face detector is short-range: a full-body photo's small face is looked for here
 
 
-def face_in_full_body(img_bgr: np.ndarray, faces: FaceDetector, pose: PoseEstimator | None) -> FaceBox | None:
+def face_in_full_body(
+    img_bgr: np.ndarray, faces: FaceDetector, pose: PoseEstimator | None, points: list | None = None
+) -> FaceBox | None:
     """The face of a full-body photo (profile photos often are): the head found by the pose
-    model (nose, ears, shoulders), cropped and enlarged, then the face detector on that."""
-    if pose is None:
-        return None
-    points, _ = pose.detect(img_bgr)
+    model (nose, ears, shoulders), cropped and enlarged, then the face detector on that.
+    points: the person's pose landmarks when the caller already has them."""
+    if points is None:
+        if pose is None:
+            return None
+        points, _ = pose.detect(img_bgr)
     if len(points) < 13:
         return None
     h, w = img_bgr.shape[:2]
@@ -420,3 +428,98 @@ async def pose_check(body: PersonCheckRequest) -> PersonCheckResponse:
     except ImageLoadError as exc:
         raise AppError(422, "INVALID_IMAGE", str(exc)) from exc
     return await run_in_threadpool(person_check, img, body, _pose, _hrnet)
+
+
+# ── Profile photo check (1 Dec 2026) ─────────────────────────────────────────
+
+
+_SEEN = {"man": "male", "woman": "female"}
+
+
+def photo_matches_gender(img_bgr: np.ndarray, keypoints, gender: str | None) -> PersonCheck | None:
+    """A refusal when the face model is SURE the photo shows a man for a female profile or a woman for a
+    male one (2 Dec 2026, the user: "if the user selects male, the profile picture should be a male person
+    and vice versa"); None when it matches, isn't sure, or can't be asked. The same face model as the
+    try-on's wearer check (recommendation service /gender/check, kind "face": >= 97 % right when sure),
+    on the head cut from the HRNet points, with the whole photo as its second opinion."""
+    from PIL import Image
+
+    from shared.brands import normalize_gender
+    from shared.head_crop import crop_head
+
+    wanted = normalize_gender(gender) if gender else None
+    if wanted not in ("male", "female"):
+        return None
+    points = [{"name": HRNET_NAMES[i], "x": k.x, "y": k.y, "confidence": k.confidence}
+              for i, k in enumerate(keypoints) if k is not None]
+    photo = Image.fromarray(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB))
+    head = crop_head(photo, points)
+    if head is None:
+        return None
+
+    def jpeg(im: Image.Image) -> str:
+        im = im.copy()
+        im.thumbnail((1024, 1024))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=90)
+        return base64.b64encode(buf.getvalue()).decode()
+
+    try:
+        res = httpx.post(f"{settings.recommendation_url.rstrip('/')}/gender/check", timeout=30.0,
+                         json={"image_base64": jpeg(head), "kind": "face", "photo_base64": jpeg(photo)})
+        data = res.json() if res.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.info("profile photo gender check skipped (%s)", type(exc).__name__)
+        return None
+    seen = _SEEN.get(str(data.get("label") or "")) if data.get("available") else None
+    if seen is None or seen == wanted:
+        return None
+    who, chosen = ("a man", "Female") if seen == "male" else ("a woman", "Male")
+    return PersonCheck(False, "GENDER_MISMATCH",
+                       f"This photo looks like {who}, but your profile is set to {chosen}. Please use a photo of "
+                       "yourself, or change the gender in your profile.")
+
+
+
+def profile_photo_check(
+    img_bgr: np.ndarray,
+    req: ProfilePhotoCheckRequest,
+    pose: PoseEstimator,
+    faces: FaceDetector,
+    hrnet: HRNetEstimator,
+) -> ProfilePhotoCheckResponse:
+    """Synchronous; always called in a worker thread. The profile photo is what the body
+    shape, size and skin tone are read from, so it must pass check_profile_photo; a usable
+    photo is analysed straight away."""
+    people = pose.detect_people(img_bgr)
+    h, w = img_bgr.shape[:2]
+    person = people[0] if len(people) == 1 else None
+    keypoints = hrnet.detect(img_bgr, person)
+    face_found = False
+    if len(people) <= 1:  # two people are refused anyway: skip the face search
+        face_found = bool(faces.detect(img_bgr)) or (
+            person is not None and face_in_full_body(img_bgr, faces, None, person) is not None)
+    verdict = check_profile_photo(keypoints, len(people), face_found, w, h)
+    if verdict.ok:
+        verdict = photo_matches_gender(img_bgr, keypoints, req.gender) or verdict
+    analysis = None
+    if verdict.ok:
+        analysis = analyze_for_app(
+            img_bgr, CvAnalysisRequest(gender=req.gender, height_cm=req.height_cm, weight_kg=req.weight_kg),
+            pose, faces,
+        )
+    return ProfilePhotoCheckResponse(
+        ok=verdict.ok, code=verdict.code, message=verdict.message, people=len(people), analysis=analysis,
+    )
+
+
+@app.post("/profile-photo/check", response_model=ProfilePhotoCheckResponse,
+          responses={422: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
+async def profile_photo_check_endpoint(body: ProfilePhotoCheckRequest) -> ProfilePhotoCheckResponse:
+    if _pose is None or _faces is None or _hrnet is None:
+        raise AppError(503, "MODEL_UNAVAILABLE", "The photo check is temporarily unavailable.")
+    try:
+        img = await run_in_threadpool(load_image_from_base64, body.image_base64)
+    except ImageLoadError as exc:
+        raise AppError(422, "INVALID_IMAGE", str(exc)) from exc
+    return await run_in_threadpool(profile_photo_check, img, body, _pose, _faces, _hrnet)

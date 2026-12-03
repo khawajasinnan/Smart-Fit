@@ -41,6 +41,8 @@ class ScraperApiService {
     Map<String, dynamic>? dynamicPrefs,
     Map<String, dynamic>? taste,
     int maxProducts = 12,
+    List<String> excludeIds = const [],
+    int? rotation,
   }) async {
     final budgetMin = _positiveBudgetOrNull(dynamicPrefs?['budget_min']);
     final budgetMax = _positiveBudgetOrNull(dynamicPrefs?['budget_max']);
@@ -109,6 +111,9 @@ class ScraperApiService {
       'dynamic_prefs': dynamicPrefs ?? {},
       'max_products': maxProducts,
       'taste': ?taste,
+      // what was shown recently comes back only when nothing new is left (24 Nov 2026)
+      if (excludeIds.isNotEmpty) 'exclude_ids': excludeIds.length > 300 ? excludeIds.sublist(excludeIds.length - 300) : excludeIds,
+      'rotation': ?rotation,
     };
 
     try {

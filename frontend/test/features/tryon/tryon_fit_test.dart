@@ -44,6 +44,28 @@ void main() {
     expect(job.views.single.imageUrl, isNotNull); // the try-on still happened
   });
 
+  test('the reasons a picture is less exact come with the job (24 Nov 2026)', () {
+    final job = TryOnJob.fromJson({
+      'job_id': 'j', 'status': 'done', 'product_id': 'p', 'category': 'upper', 'mode': 'modal',
+      'views': const [],
+      'accuracy_notes': ['Your arms were covered in your photo ...', '', 7],
+    });
+    expect(job.accuracyNotes, ['Your arms were covered in your photo ...']); // empty / odd values dropped
+    expect(TryOnJob.fromJson({'job_id': 'j', 'views': const []}).accuracyNotes, isEmpty); // older server
+  });
+
+  test('what was tried on, as what, and the size come with the job (24 Nov 2026)', () {
+    final job = TryOnJob.fromJson({
+      'job_id': 'j', 'views': const [],
+      'details': {'garment': 'Alor Crop Top', 'garment_type': 'crop top', 'tried_as': 'top', 'your_size': 'M',
+                  'size_in_stock': true},
+    });
+    expect(job.details!.garmentType, 'crop top');
+    expect(job.details!.triedAs, 'top');
+    expect(job.details!.sizeInStock, isTrue);
+    expect(TryOnJob.fromJson({'job_id': 'j', 'views': const []}).details, isNull); // older server
+  });
+
   test('a view carries its cloth-warping preview when the service made one (21 Nov 2026)', () {
     final made = TryOnView.fromJson({
       'angle': 'front', 'status': 'running', 'fitting_url': 'https://signed.example/u/k_fit.jpg',

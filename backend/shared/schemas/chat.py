@@ -51,6 +51,8 @@ class ChatRequest(BaseModel):
     profile_context: str | None = Field(None, max_length=16_000)
     chat_context: str | None = Field(None, max_length=24_000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=32)
+    stylist: Literal["zayn", "aiza"] = Field(
+        "zayn", description="The stylist character on screen: zayn (shown to men) or aiza (shown to women)")
 
 
 class ChatResponse(BaseModel):
