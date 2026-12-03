@@ -14,6 +14,8 @@ RUN pip install -r /tmp/requirements.txt
 COPY shared/ shared/
 COPY services/__init__.py services/__init__.py
 COPY services/recommendation/ services/recommendation/
+# 3 Dec 2026: the live stock check (live_check.py) uses the scraper's polite client (robots.txt, rate limits)
+COPY services/scraper/__init__.py services/scraper/polite.py services/scraper/
 
 RUN useradd --create-home --uid 10001 smartfit
 USER smartfit

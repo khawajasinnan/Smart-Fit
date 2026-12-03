@@ -8,3 +8,4 @@ python-multipart>=0.0.9  # multipart image upload (spec POST /analyze)
 # MediaPipe pulls in opencv-contrib-python (provides cv2) — don't add another OpenCV.
 mediapipe>=0.10.14
 numpy>=1.26
+pillow>=10.3  # photo checks and head crops (services/cv_analysis/main.py, shared/head_crop.py)
